@@ -34,6 +34,7 @@ export interface Sprite {
 
 // Approved Midnight Honors art applies only to these exact building/level pairs.
 const MIDNIGHT_HONORS_LEVELS: Partial<Record<BuildingType, number>> = {
+  dmc: 8,
   hive: 6,
   coffeecart: 8,
   admissions: 8,
@@ -173,8 +174,8 @@ function site(ctx: Ctx, L: number, size: number, color?: string): void {
 }
 
 /** Main walls in the level's material: wood planks at Lv1, coursed masonry after, stone base from Lv3. */
-function walls(ctx: Ctx, L: number, u0: number, v0: number, u1: number, v1: number, z0: number, h: number, base: string): void {
-  if (midnightContexts.has(ctx)) { midnightWalls(ctx,u0,v0,u1,v1,z0,h); return; }
+function walls(ctx: Ctx, L: number, u0: number, v0: number, u1: number, v1: number, z0: number, h: number, base: string, preserveShape = false): void {
+  if (!preserveShape && midnightContexts.has(ctx)) { midnightWalls(ctx,u0,v0,u1,v1,z0,h); return; }
   box(ctx, u0, v0, u1, v1, z0, h, L <= 1 ? WOOD : base);
   ctx.strokeStyle = L <= 1 ? 'rgba(60,35,10,0.3)' : 'rgba(0,0,0,0.14)';
   ctx.lineWidth = 1;
@@ -856,7 +857,8 @@ function dmc(ctx: Ctx, L: number): void {
   // The brick bell tower sits right of centre, with a glazed triangular cap.
   const u0 = -0.03, u1 = 0.63, v0 = -0.41, v1 = 0.25;
   const th = L === 3 ? 62 : L === 4 ? 80 : 92 + Math.min(L, 8);
-  walls(ctx, 2, u0, v0, u1, v1, 39, th, brick);
+  // Keep the DMC tower silhouette and masonry; the theme changes only its materials.
+  walls(ctx, 2, u0, v0, u1, v1, 39, th, brick, true);
   poly(ctx, [P(u0, v1, th), P(u1, v1, th), P(u1, v1, th - 19)], '#26394e', true, 1.5);
   poly(ctx, [P(u1, v1, th), P(u1, v0, th), P(u1, v1, th - 19)], '#1f2d40', true, 1.5);
   ctx.strokeStyle = '#14202d'; ctx.lineWidth = 1;
@@ -2751,7 +2753,7 @@ export function buildingThemeContext(ctx: Ctx, type: BuildingType, level: number
   // Walls retain the original full palette; RA Tower uses its full-theme
   // drawing path above. Even the black tier retains native material detail.
   const target=buildingRgb(result)!;
-  const strength=midnight?1:type==='wall'?1:type==='bibleprof'?.55:.40;
+  const strength=midnight?(type==='dmc'?.65:1):type==='wall'?1:type==='bibleprof'?.55:.40;
   result=buildingColorOutput(target.map((n,i)=>n*strength+v[i]*(1-strength)) as BuildingRGB);
   cache.set(s,result);return result;
  };
