@@ -2262,6 +2262,8 @@ kbd {
 
 /* Very short phones (iPhone SE, small Androids): side buttons in two rows. */
 @media (max-height: 400px) {
+  /* Long rival descriptions need this space on the shortest landscape phones. */
+  .raid-hint { display: none; }
   .side-right {
     grid-template-rows: repeat(2, 46px);
   }

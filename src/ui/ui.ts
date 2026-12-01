@@ -53,6 +53,7 @@ import { canAttendChapel, chapelReward, startEvent } from '../game/events';
 import { exportSave, importSave, resetSave, saveGame, staleSave } from '../game/save';
 import { OBJECTIVES, dailyFor, dailyProgress, dayKey, msUntilNextDaily } from '../game/daily';
 import { expectedDmc } from '../raid/matchmaking';
+import { elephantTroops } from '../raid/engine';
 import { MAX_NAME_LEN, cleanName, renamePlayer } from '../game/state';
 import { setPrefersOffline } from '../net/login';
 import type { BuildingInst, SavedArmy } from '../game/state';
@@ -2384,7 +2385,7 @@ export class UI {
         this.game.startRaid({ kind: 'elephant' });
       };
       col.appendChild(e);
-      col.appendChild(el('div', 'flavor', EVENT_INFO.elephantrun.desc + ' Uses up to 30 free event Freshmen — your army is not consumed.'));
+      col.appendChild(el('div', 'flavor', EVENT_INFO.elephantrun.desc + ` Your DMC ${dmcLevel(s)} lends you ${elephantTroops(dmcLevel(s))} free event Freshmen — your army is not consumed.`));
     }
     col.appendChild(this.dailyCard());
     m.body.appendChild(col);
