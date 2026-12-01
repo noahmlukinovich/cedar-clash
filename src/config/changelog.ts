@@ -10,6 +10,12 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    v: 63,
+    date: 'Dec 1, 2026',
+    title: 'Midnight Honors for the level 8 DMC',
+    items: ['The level 8 DMC joins the Midnight Honors theme with a softened charcoal finish, platinum trim and restrained lavender accents. Its recognizable building shape remains, and other DMC levels and buildings are unchanged.'],
+  },
+  {
     v: 62,
     date: 'Nov 23, 2026',
     title: 'Midnight Honors for selected flagship buildings',
