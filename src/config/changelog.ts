@@ -10,6 +10,12 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    v: 64,
+    date: 'Dec 1, 2026',
+    title: 'Find your next rival in one tap',
+    items: ['Use Next Base while scouting a normal rival to browse another opponent without returning to the Attack menu. Each search costs the usual Tuition scouting fee.', 'Skipping uses no troops, spells or hero health and changes no trophies. Next Base disappears once you deploy; campaign, daily challenges, revenge and replays keep their existing flow.'],
+  },
+  {
     v: 63,
     date: 'Dec 1, 2026',
     title: 'Midnight Honors for the level 8 DMC',
