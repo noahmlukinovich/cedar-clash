@@ -55,7 +55,7 @@ When the page is served with the game server behind it, players log in (invite-o
 3. **Train** troops in the **Army** menu. Residence halls set your army capacity, and you can train a second, reserve army ahead of time: its troops wait in the queue once trained and move into the halls as soon as a raid frees up room. Click a troop to recruit one, or hold to keep recruiting; click a tile in the queue to cancel one for a full refund.
 4. **Attack!** Start with the hand-built tutorial base, *Rival State U*, then use **Find a Rival** for campuses matched to your trophies. You earn stars, loot, and trophies.
 5. Play the **Daily Challenge** (Attack or Chapel menu) for Chapel Credits: a fixed campus, a lent army, and one objective per day.
-6. Unlock the **Library** (research), **The Hive**, the **Brew Lab** (spells), and the heroes **The Bible Prof** and **The President** as the DMC levels up.
+6. Unlock the **Library** (research), **The Hive**, the **Chemistry Lab** (spells), and the heroes **The Bible Prof** and **The President** as the DMC levels up.
 
 ### Controls
 

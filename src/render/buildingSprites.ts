@@ -1795,7 +1795,7 @@ function ssc(ctx: Ctx, L: number): void {
   ctx.lineWidth = 1.5;
   ctx.stroke();
   const [sx, sy] = P(0, 1.15, 14);
-  plaque(ctx, sx, sy, 'BREW LAB', 8);
+  plaque(ctx, sx, sy, 'CHEMISTRY LAB', 7);
   if (L >= 2) {
     // more bubbles as the lab grows
     for (let i = 0; i < L; i++) {

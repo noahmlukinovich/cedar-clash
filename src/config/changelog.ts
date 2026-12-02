@@ -10,6 +10,12 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    v: 66,
+    date: 'Dec 2, 2026',
+    title: 'Meet the Chemistry Lab',
+    items: ['The Student Center Brew Lab is now the Chemistry Lab. It still brews the same spells at the same levels, costs and times.'],
+  },
+  {
     v: 65,
     date: 'Dec 2, 2026',
     title: 'One home for campus heroes',

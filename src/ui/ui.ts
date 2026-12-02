@@ -1885,7 +1885,7 @@ export class UI {
           const card = el('div', `card ${locked ? 'locked' : err ? 'dim' : ''}`);
           card.appendChild(spellThumb(t, 90, 80));
           card.appendChild(el('div', 'name', d.name));
-          card.appendChild(el('div', 'meta', locked ? `🔒 Brew Lab Lv${d.sscLevel}` : `⏱ ${fmtTime(d.brewTime)}`));
+          card.appendChild(el('div', 'meta', locked ? `🔒 ${BUILDINGS.ssc.name} Lv${d.sscLevel}` : `⏱ ${fmtTime(d.brewTime)}`));
           if (!locked) card.appendChild(el('div', '', costHtml(d.res, d.cost, canAfford(s, d.res, d.cost))));
           card.title = `${d.desc}\n\n"${d.flavor}"${err ? `\n\n${err}` : ''}`;
           card.onpointerdown = press(() => {
