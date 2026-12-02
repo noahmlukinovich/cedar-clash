@@ -121,7 +121,7 @@ export function renamePlayer(s: GameState, raw: string): string | null {
   return null;
 }
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export function newGame(): GameState {
   const s: GameState = {

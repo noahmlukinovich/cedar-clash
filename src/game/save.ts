@@ -5,6 +5,7 @@ import { SPELLS } from '../config/spells';
 import { HEROES, TROOPS } from '../config/troops';
 import type { BuildingType, EventType, HeroType, ResourceId, SpellType, TroopType } from '../config/types';
 import { ensureLayouts } from './layouts';
+import { mergeHeroHomes } from './heroHomes';
 import { readSavedArmy, SAVED_ARMY_SLOTS } from './savedArmies';
 import { type ActiveEvent, type BuildingInst, type GameState, type HeroState, type Layout, type QueueItem, SAVE_VERSION, type Timer, newGame } from './state';
 
@@ -37,6 +38,7 @@ type AnySave = Record<string, unknown> & { version?: number };
  * v2 lacked heroes / spells / events.
  * v3 lacked base layouts.
  * v4 lacked the Daily Challenge.
+ * v5 used separate Faculty Office / President’s House buildings; sanitize merges them.
  */
 const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
   1: (s) => {
@@ -65,6 +67,7 @@ const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
     s.version = 4;
     return s;
   },
+  5: (s) => { s.version = 6; return s; },
   4: (s) => {
     s.daily = s.daily ?? newGame().daily;
     s.version = 5;
@@ -259,6 +262,7 @@ export function sanitize(raw: AnySave): GameState {
   for (const r of RES_KEYS) s.resources[r] = num(res[r], fresh.resources[r], 0);
   if (typeof chapel.skipNoticeShown === 'string') s.chapel.skipNoticeShown = chapel.skipNoticeShown;
   for (const h of HERO_KEYS) s.heroes[h] = hero(heroes[h], h);
+  mergeHeroHomes(s);
   ensureLayouts(s);
   return s;
 }

@@ -13,7 +13,7 @@ import { generateBase, rivalStateU } from '../src/raid/basegen';
 import { RaidEngine, type RaidInput, type RaidSetup, SIM_VERSION } from '../src/raid/engine';
 
 /** The fingerprint for the current SIM_VERSION. */
-const EXPECTED = { version: SIM_VERSION, fingerprint: 'e8f593738dc30428' };
+const EXPECTED = { version: SIM_VERSION, fingerprint: 'a74177968f7d8c0f' };
 
 const HERO_TYPES = Object.keys(HEROES) as HeroType[];
 

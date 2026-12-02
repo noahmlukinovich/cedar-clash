@@ -79,6 +79,7 @@ export function canPlace(s: GameState, type: BuildingType, x: number, y: number,
 }
 
 export function buildCheck(s: GameState, type: BuildingType): string | null {
+  if (type === 'presidents') return 'The President now lives in Founder’s Hall.';
   const def = BUILDINGS[type];
   const dl = dmcLevel(s);
   const max = maxCount(type, dl);

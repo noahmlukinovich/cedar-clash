@@ -184,7 +184,7 @@ export function startResearch(s: GameState, t: TroopType): string | null {
 // ---------- Heroes ----------
 
 export function heroUnlocked(s: GameState, h: HeroType): boolean {
-  return s.buildings.some((b) => b.type === HEROES[h].building && b.level >= 1);
+  return s.buildings.some((b) => b.type === HEROES[h].building && b.level >= (HEROES[h].buildingLevel ?? 1));
 }
 
 export function heroAvailable(s: GameState, h: HeroType): boolean {
@@ -194,7 +194,7 @@ export function heroAvailable(s: GameState, h: HeroType): boolean {
 export function heroUpgradeCheck(s: GameState, h: HeroType, dmc: number): string | null {
   const st = s.heroes[h];
   const d = HEROES[h];
-  if (!heroUnlocked(s, h)) return 'Build the hero building first';
+  if (!heroUnlocked(s, h)) return `Requires Founder’s Hall level ${d.buildingLevel ?? 1}`;
   if (st.upgrade) return 'Already upgrading';
   if (st.level >= d.levels.length) return 'Max level';
   const n = d.levels[st.level];

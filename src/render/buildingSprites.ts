@@ -1,5 +1,6 @@
 // Procedural building art, cached per (type, level, variant) into offscreen canvases.
 import { BUILDINGS } from '../config/buildings';
+import { drawFoundersHall } from './foundersHall';
 import type { BuildingType } from '../config/types';
 import {
   C,
@@ -518,6 +519,9 @@ export function drawBuilding(ctx: Ctx, type: BuildingType, level: number, varian
       C.navy=dark?'#272d36':'#1c3d7a'; C.concrete=t.floor;
       drawBuildingArt(ctx,type,level,variant);
     } finally { Object.assign(C,before); CREAM=cream; CREAM_LIGHT=creamLight; }
+  } else if (type === 'faculty' && level > 0) {
+    // Keep the approved brick/slate Founder's Hall materials at both unlock levels.
+    drawBuildingArt(ctx,type,level,variant);
   } else if (type === 'wall' && level === 5) {
     // Keep the gold wall materials; silver is confined to its middle band and cap rim.
     drawBuildingArt(ctx,type,level,variant);
@@ -1824,40 +1828,10 @@ function windowsDots(ctx: Ctx, h: number): void {
 }
 
 function faculty(ctx: Ctx, L: number): void {
-  pad(ctx, 3);
-  const h = 32;
-  box(ctx, -1.1, -1.15, 0.6, 0.4, 4, h, C.brick);
-  panes(ctx, 'L', -1.0, 0.5, 0.4, 8, h - 6, 2, 1, 2);
-  panes(ctx, 'R', -1.05, 0.3, 0.6, 8, h - 6, 2, 1);
-  gable(ctx, -1.2, -1.25, 0.7, 0.5, h, 16, '#4b5563');
-  // chalkboard on front lawn
-  const [x, y] = P(0.85, 0.8, 4);
-  ctx.strokeStyle = C.woodDark;
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(x - 12, y);
-  ctx.lineTo(x - 8, y - 30);
-  ctx.moveTo(x + 12, y);
-  ctx.lineTo(x + 8, y - 30);
-  ctx.stroke();
-  ctx.fillStyle = '#2d4a3a';
-  ctx.fillRect(x - 15, y - 34, 30, 20);
-  ctx.strokeStyle = OUT;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x - 15, y - 34, 30, 20);
-  ctx.fillStyle = '#fff';
-  ctx.font = 'bold 7px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('E=mc²', x, y - 26);
-  ctx.fillText('QUIZ!', x, y - 18);
-  const [sx, sy] = P(-0.72, 0.4, 9);
-  plaque(ctx, sx, sy, 'FACULTY', 7);
+  drawFoundersHall(midnightRaw(ctx), 0, -12, { scale: .78, level: L, time: 0 });
 }
 
-/**
- * Dean's Office: a stately brick hall with a white portico and an inbox the size of a door.
- * It only exists at DMC 8, so it starts high on the level ladder (Lv1 dresses like a Lv6).
- */
+
 function deans(ctx: Ctx, L: number): void {
   const T = L + 5;
   site(ctx, T, 3);

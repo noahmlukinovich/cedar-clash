@@ -269,13 +269,13 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   },
   faculty: {
     type: 'faculty',
-    name: 'Faculty Office',
+    name: "Founder's Hall",
     category: 'army',
     size: 3,
-    desc: 'Home of the Bible Prof hero and his crossbow. Upgrade him here with Chapel Credits.',
+    desc: 'The shared home of campus heroes. Level 1 unlocks Bible Prof at DMC 3; level 2 unlocks The President at DMC 5. Upgrade each hero separately with Chapel Credits.',
     flavor: 'Office hours: Tuesdays 2:00–2:05pm, or whenever the door is open (it is never open).',
     counts: [0, 0, 0, 1, 1, 1, 1, 1, 1],
-    levels: mk(1, 'tuition', [8000], [90], [3], [600]),
+    levels: mk(2, 'tuition', [8000, 40000], [90, 240], [3, 5], [600, 1500]),
     movable: true,
   },
   presidents: {
@@ -285,7 +285,7 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     size: 3,
     desc: 'Home of The President, a super hero. Requires DMC 5.',
     flavor: 'There is a fireplace. Rumor says it has never been used for anything but photo ops.',
-    counts: [0, 0, 0, 0, 0, 1, 1, 1, 1],
+    counts: [0, 0, 0, 0, 0, 0, 0, 0, 0], // legacy only; migrated into Founder's Hall
     levels: mk(1, 'tuition', [40000], [240], [5], [900]),
     movable: true,
   },
@@ -580,7 +580,7 @@ export const SHOP_TABS: { id: string; label: string; types: BuildingType[] }[] =
   {
     id: 'army',
     label: 'Army',
-    types: ['reshall', 'biblical', 'callan', 'business', 'ens', 'music', 'health', 'ssc', 'library', 'hive', 'faculty', 'presidents'],
+    types: ['reshall', 'biblical', 'callan', 'business', 'ens', 'music', 'health', 'ssc', 'library', 'hive', 'faculty'],
   },
   {
     id: 'defense',

@@ -187,6 +187,8 @@ export interface HeroDef {
   desc: string;
   flavor: string;
   building: BuildingType;
+  /** Required level of the shared hero home. */
+  buildingLevel?: number;
   ability: { name: string; desc: string; radius: number; duration: number };
   /** Fires letters: every `every`th shot is a big one dealing `mul` times the damage. */
   bolt?: { every: number; mul: number };
