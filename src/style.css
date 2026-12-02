@@ -1357,7 +1357,7 @@ button.up-main:hover {
   border: 3px solid var(--out);
   border-radius: 18px;
   padding: 8px;
-  max-width: 96vw;
+  max-width: calc(100vw - 340px);
   overflow-x: auto;
 }
 .dcard {
@@ -1450,6 +1450,27 @@ button.up-main:hover {
   left: 16px;
   bottom: 16px;
 }
+.raid-next {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  width: 140px;
+  min-height: 64px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 18px;
+}
+.raid-next small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+}
+.raid-next[hidden] { display: none; }
 .replay-bar {
   position: absolute;
   left: 16px;
@@ -2223,6 +2244,11 @@ kbd {
     left: 10px;
     bottom: 10px;
   }
+  .raid-next {
+    right: 10px;
+    bottom: 10px;
+    width: 135px;
+  }
   .replay-bar {
     left: 10px;
     bottom: 64px;
@@ -2236,6 +2262,8 @@ kbd {
 
 /* Very short phones (iPhone SE, small Androids): side buttons in two rows. */
 @media (max-height: 400px) {
+  /* Long rival descriptions need this space on the shortest landscape phones. */
+  .raid-hint { display: none; }
   .side-right {
     grid-template-rows: repeat(2, 46px);
   }

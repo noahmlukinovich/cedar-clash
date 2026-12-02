@@ -2,7 +2,7 @@
 // limits, end conditions) and a fixed timestep. Given the same RaidSetup and the same
 // list of inputs, a raid always plays out identically, which lets the server replay a
 // player's raid to verify its result. No DOM or rendering code may live here.
-import { ELEPHANT_RUN_TIME, GRID, RAID_TIME } from '../config/balance';
+import { ELEPHANT_RUN_TIME, GRID, MAX_DMC, RAID_TIME } from '../config/balance';
 import { TROOP_ORDER } from '../config/troops';
 import { SPELL_ORDER } from '../config/spells';
 import type { HeroType, SpellType, TroopType } from '../config/types';
@@ -78,6 +78,11 @@ export interface RaidResult {
 export const TICK = 1 / 30;
 export const SCOUT_TIME = 30;
 export const ELEPHANT_TROOPS = 30;
+
+/** Free event Freshmen scale with the DMC of the generated Elephant Run campus. */
+export function elephantTroops(dmc: number): number {
+  return ELEPHANT_TROOPS * Math.max(1, Math.min(MAX_DMC, Math.floor(dmc)));
+}
 export const MAX_INPUTS = 2000;
 
 /** Coordinates are rounded so they survive a JSON round trip unchanged. */
@@ -117,7 +122,7 @@ export class RaidEngine {
       seed: setup.seed,
     });
     this.timeLeft = elephant ? ELEPHANT_RUN_TIME : RAID_TIME;
-    if (elephant) this.troops = { freshman: ELEPHANT_TROOPS };
+    if (elephant) this.troops = { freshman: elephantTroops(setup.base.dmc) };
     else {
       for (const t of TROOP_ORDER) if ((setup.army[t] ?? 0) > 0) this.troops[t] = setup.army[t];
       for (const s of SPELL_ORDER) if ((setup.spells[s] ?? 0) > 0) this.spells[s] = setup.spells[s];
