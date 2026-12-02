@@ -18,7 +18,8 @@ test('Founder’s Hall unlocks the President and manages both heroes in one plac
   await expect(prof.getByRole('button',{name:'Manage Hero',exact:true})).toBeEnabled();
   await expect(president).toHaveClass(/locked/);
   await expect(president).toContainText('Requires DMC 5');
-  expect(await layoutProblems(page)).toEqual([]);
+  // Wait for the modal opening animation before measuring touch targets.
+  await expect.poll(()=>layoutProblems(page)).toEqual([]);
   await info.attach('founders-locked.png',{body:await page.screenshot(),contentType:'image/png'});
   await president.getByRole('button',{name:/Upgrade Hall/}).click();
   expect(await page.evaluate(()=>(window as any).game.state.buildings.find((b:any)=>b.type==='faculty').upgrade)).toBeUndefined();
@@ -34,7 +35,8 @@ test('Founder’s Hall unlocks the President and manages both heroes in one plac
   await expect(president).not.toHaveClass(/locked/);
   await expect(president.getByRole('button',{name:'Manage Hero',exact:true})).toBeEnabled();
   await info.attach('founders-both-heroes.png',{body:await page.screenshot(),contentType:'image/png'});
-  expect(await layoutProblems(page)).toEqual([]);
+  // Wait for the modal opening animation before measuring touch targets.
+  await expect.poll(()=>layoutProblems(page)).toEqual([]);
   await president.getByRole('button',{name:'Manage Hero',exact:true}).click();
   await expect(page.locator('.modal')).toContainText('Convocation');
   await page.getByRole('button',{name:'← All Heroes',exact:true}).click();
