@@ -10,6 +10,12 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    v: 65,
+    date: 'Dec 2, 2026',
+    title: 'One home for campus heroes',
+    items: ["Founder's Hall replaces the Faculty Office and President’s House. Level 1 unlocks Bible Prof at DMC 3; upgrade to level 2 at DMC 5 for The President.", 'Manage both heroes from one roster. Existing hero levels, recovery and upgrades carry over, and the old second building frees its tiles.'],
+  },
+  {
     v: 64,
     date: 'Dec 1, 2026',
     title: 'Next Base and bigger Elephant Runs',

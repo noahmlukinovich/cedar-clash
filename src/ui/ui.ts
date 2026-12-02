@@ -1277,8 +1277,7 @@ export class UI {
     if (['reshall', 'biblical', 'callan', 'ens', 'health', 'business', 'music'].includes(b.type)) btn('Train', this.campusMenuIcon('army'), 'blue', () => this.openArmy());
     if (b.type === 'ssc' && b.level >= 1) btn('Brew', `<span style="font-size:28px">🧪</span>`, 'purple', () => this.openArmy());
     if (b.type === 'library' && b.level >= 1) btn('Research', `<span style="font-size:28px">📚</span>`, 'blue', () => this.openLibrary());
-    if (b.type === 'faculty' && b.level >= 1) btn('Prof', `<span style="font-size:28px">🎓</span>`, 'gold', () => this.openHero('prof'));
-    if (b.type === 'presidents' && b.level >= 1) btn('President', `<span style="font-size:28px">🏛️</span>`, 'gold', () => this.openHero('president'));
+    if (b.type === 'faculty' && b.level >= 1) btn('Heroes', `<span style="font-size:28px">🎓</span>`, 'gold', () => this.openFoundersHall());
     if (b.type === 'stinger') {
       const multi = b.mode === 'multi';
       btn(multi ? 'Multi' : 'Single', `<span style="font-size:28px">${multi ? '🔱' : '🎯'}</span>`, multi ? 'purple' : 'blue', () => {
@@ -1430,6 +1429,9 @@ export class UI {
       t.innerHTML += `<tr><td>${k}</td><td>${v}${nv}</td></tr>`;
     };
     add('Hitpoints', cur.hp, nxt?.hp);
+    if (b.type === 'faculty') {
+      add('Heroes unlocked', b.level >= 2 ? 'Bible Prof + The President' : 'Bible Prof', nxt ? 'Bible Prof + The President' : undefined);
+    }
     if (cur.rate) add('Production', `${cur.rate}/min`, nxt?.rate ? `${nxt.rate}/min` : undefined);
     if (cur.capacity) add('Capacity', fmt(cur.capacity), nxt?.capacity ? fmt(nxt.capacity) : undefined);
     if (cur.housing) add('Troop housing', cur.housing, nxt?.housing);
@@ -2177,6 +2179,64 @@ export class UI {
   }
 
   // ---------- Heroes ----------
+  /** One shared hero roster; Hall upgrades unlock residents, hero upgrades stay independent. */
+  openFoundersHall(): void {
+    const m = this.modal("Founder's Hall · Heroes", { headIcon: '<span style="font-size:32px">🏛️</span>' });
+    m.body.closest('.modal')?.classList.add('founders-modal');
+    let sig = '';
+    const render = (): void => {
+      const s = this.state;
+      const hall = s.buildings.find(b => b.type === 'faculty');
+      if (!hall) { this.closeModal(); return; }
+      const ns = JSON.stringify([hall.level, hall.upgrade, s.heroes, s.resources.chapel, s.resources.tuition, dmcLevel(s), Math.floor(s.clock)]);
+      if (ns === sig) return;
+      sig = ns;
+      const scroll = m.body.scrollTop;
+      m.body.innerHTML = '';
+      const grid = el('div', 'founders-roster');
+      const home = el('div', 'founders-home');
+      home.appendChild(buildingThumb('faculty', Math.max(1, hall.level), 280, 250));
+      home.appendChild(el('h3', '', `Founder’s Hall · Level ${hall.level}`));
+      home.appendChild(el('p', 'flavor', 'All campus heroes. One home.'));
+      home.appendChild(el('p', 'flavor', 'Hall upgrades unlock heroes. Each hero keeps their own upgrades and recovery.'));
+      grid.appendChild(home);
+      for (const h of ['prof', 'president'] as HeroType[]) {
+        const d = HEROES[h], st = s.heroes[h], unlocked = heroUnlocked(s, h), need = d.buildingLevel ?? 1;
+        const card = el('section', `founders-hero${unlocked ? '' : ' locked'}`);
+        card.appendChild(el('h3', '', d.name));
+        const status = st.upgrade ? `Upgrading · ${fmtTime(st.upgrade.end - s.clock)}` : heroAvailable(s, h) ? 'Ready for battle' : `Recovering · ${Math.round(st.hpFrac * 100)}%`;
+        card.appendChild(el('div', 'founders-status', unlocked ? esc(status) : '🔒 Locked'));
+        card.appendChild(unitThumb(h, 155, 165, st.level));
+        card.appendChild(el('b', '', unlocked ? `Hero level ${st.level}` : `Unlocks at Hall level ${need}`));
+        card.appendChild(el('p', 'flavor', unlocked ? `Ability: ${d.ability.name}` : `Requires DMC ${BUILDINGS.faculty.levels[need - 1].dmc}`));
+        if (unlocked) {
+          const manage = el('button', 'btn blue', 'Manage Hero');
+          manage.onclick = () => { sfx('click'); this.openHero(h); };
+          card.appendChild(manage);
+        } else {
+          const next = nextLevelInfo(s, hall);
+          const err = hall.upgrade ? 'Hall upgrading' : upgradeCheck(s, hall);
+          const button = el('button', `btn ${err ? 'gray' : 'gold'}`, hall.upgrade ? `Unlocking · ${fmtTime(hall.upgrade.end - s.clock)}` : `Upgrade Hall${next ? ` ${costHtml(next.res, next.cost, canAfford(s, next.res, next.cost))}` : ''}`);
+          if (err) card.appendChild(el('p', 'flavor', esc(err)));
+          button.disabled = !!hall.upgrade || !next;
+          button.onclick = () => {
+            sfx('click');
+            const e = this.game.act({ k: 'upgrade', id: hall.id }).err;
+            if (e) { this.toast(e, 'bad'); sfx('error'); }
+            else sfx('build');
+            sig = ''; render();
+          };
+          card.appendChild(button);
+        }
+        grid.appendChild(card);
+      }
+      m.body.appendChild(grid);
+      m.body.scrollTop = scroll;
+    };
+    render();
+    this.refreshModal = render;
+  }
+
   openHero(h: HeroType): void {
     const d = HEROES[h];
     const m = this.modal(d.name, { narrow: true, headIcon: '<span style="font-size:30px">🎓</span>' });
@@ -2186,6 +2246,9 @@ export class UI {
       const L = d.levels[st.level - 1];
       const N = d.levels[st.level];
       m.body.innerHTML = '';
+      const back = el('button', 'btn small blue founders-back', '← All Heroes');
+      back.onclick = () => { sfx('click'); this.openFoundersHall(); };
+      m.body.appendChild(back);
       const row = el('div', 'row');
       row.appendChild(unitThumb(h, 140, 140, st.level));
       const col = el('div', 'col');

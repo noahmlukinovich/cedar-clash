@@ -82,7 +82,7 @@ const BASE_LOOT = [0, 1500, 3500, 7000, 14000, 26000, 45000, 70000, 100000];
 const MARGIN = 3;
 const STORAGE: BuildingType[] = ['registrar', 'rinnova'];
 const DEFENSES: BuildingType[] = ['ratower', 'safetycart', 'sprayer', 'bibleprof', 'stinger', 'catapult', 'deans', 'hive'];
-const CAMPUS: BuildingType[] = ['admissions', 'coffeecart', 'reshall', 'biblical', 'callan', 'ens', 'health', 'library', 'ssc', 'faculty', 'presidents', 'business', 'music'];
+const CAMPUS: BuildingType[] = ['admissions', 'coffeecart', 'reshall', 'biblical', 'callan', 'ens', 'health', 'library', 'ssc', 'faculty', 'business', 'music'];
 
 interface Box {
   x0: number;
