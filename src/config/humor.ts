@@ -129,7 +129,7 @@ export const EVENT_INFO: Record<EventType, { name: string; desc: string; icon: s
   },
   elephantrun: {
     name: 'Elephant Run',
-    desc: 'Limited-time raid mode: Freshmen only, holding hands in a giant line, +50% speed, 90 seconds. Bonus loot!',
+    desc: 'Limited-time raid mode: Freshmen only, holding hands in a giant line, +50% speed, 90 seconds. Your free event army scales with your DMC. Bonus loot!',
     icon: '🐘',
   },
 };

@@ -1,6 +1,7 @@
 import { STINGER_TIP_Z } from '../render/buildingSprites';
 import { BUILDINGS } from '../config/buildings';
-import { GRID } from '../config/balance';
+import { GRID, SCOUT_COST_PER_DMC } from '../config/balance';
+import { canAfford, dmcLevel } from '../game/economy';
 import { DAILY_DONE_LINES, DIFFICULTY_LABELS, EVENT_INFO, LAYOUT_INFO, LOSE_LINES, WIN_LINES, WIND_LINES } from '../config/humor';
 import { HEROES, TROOPS, TROOP_ORDER } from '../config/troops';
 import { SPELLS, SPELL_ORDER } from '../config/spells';
@@ -224,6 +225,13 @@ export class RaidScene implements Scene {
       this.finish();
     };
     h.appendChild(end);
+    if (this.canNextBase()) {
+      const fee = SCOUT_COST_PER_DMC * dmcLevel(this.game.state);
+      const next = el('button', 'btn gold raid-next', `<span>Next Base →</span><small>${icon('tuition', 18)} ${fmt(fee)}</small>`);
+      next.title = `Find another rival for ${fmt(fee)} Tuition. Your army stays intact.`;
+      next.onclick = () => void this.nextBase();
+      h.appendChild(next);
+    }
     if (this.replay) h.appendChild(this.buildReplayBar());
     else {
       const hint = el('div', 'hint stroke raid-hint', `Pick a card, then ${tapWord()} (or hold) on open grass outside the white zone to deploy.`);
@@ -247,6 +255,42 @@ export class RaidScene implements Scene {
       end,
     };
     this.renderCards();
+  }
+
+  /** Only normal matchmaking can be skipped, before any troop, hero or spell is used. */
+  private canNextBase(): boolean {
+    return !this.replay && !this.ended && !this.engine.deployedAny &&
+      (this.kind === 'random' || (this.kind === 'player' && !this.setup.defender?.revenge));
+  }
+
+  private async nextBase(): Promise<void> {
+    if (!this.canNextBase()) return;
+    const fee = SCOUT_COST_PER_DMC * dmcLevel(this.game.state);
+    if (!canAfford(this.game.state, 'tuition', fee)) {
+      this.game.ui.toast('Not enough Tuition to scout another base.', 'bad');
+      sfx('error');
+      return;
+    }
+    sfx('click');
+    // Lock input immediately, including a held deployment or a second tap.
+    this.ended = true;
+    this.down = null;
+    this.hudEls.end.setAttribute('disabled', '');
+    const next = this.hud.querySelector<HTMLButtonElement>('.raid-next')!;
+    next.disabled = true;
+    next.textContent = 'Searching…';
+    this.engine.apply({ t: 0, k: 'end' });
+    try {
+      // Use normal settlement: no deployments means no troops, loot or trophies change.
+      // Online this also releases the old defender's lock before finding the next one.
+      await this.settle(this.engine);
+    } catch (err) {
+      this.game.endRaid();
+      this.game.ui.toast(`Could not skip this base: ${esc((err as Error).message)}. Please try again.`, 'bad');
+      return;
+    }
+    this.game.endRaid();
+    await this.game.startRaid({ kind: 'random' });
   }
 
   /** Replay controls: pause/play and playback speed. */
@@ -348,6 +392,8 @@ export class RaidScene implements Scene {
       e.prog.textContent = o.progress(m);
       e.prog.classList.toggle('met', o.met(m));
     }
+    const next = this.hud.querySelector<HTMLButtonElement>('.raid-next');
+    if (next) next.hidden = !this.canNextBase();
     const eng = this.engine;
     const t = Math.max(0, eng.started ? eng.timeLeft : eng.scoutLeft);
     e.timerT.textContent = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;

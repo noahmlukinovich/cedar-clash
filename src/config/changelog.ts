@@ -10,6 +10,12 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    v: 64,
+    date: 'Dec 1, 2026',
+    title: 'Next Base and bigger Elephant Runs',
+    items: ['Elephant Run now lends 30 Freshmen per DMC level, from 30 at DMC 1 to 240 at DMC 8. The target campus already scales with your DMC, and your regular army is not consumed.', 'Use Next Base while scouting a normal rival to browse another opponent without returning to the Attack menu. Each search costs the usual Tuition scouting fee.', 'Skipping uses no troops, spells or hero health and changes no trophies. Next Base disappears once you deploy; campaign, daily challenges, revenge and replays keep their existing flow.'],
+  },
+  {
     v: 63,
     date: 'Dec 1, 2026',
     title: 'Midnight Honors for the level 8 DMC',
