@@ -1,4 +1,4 @@
-// Syllabus Week: a DMC 8 healing spell from Brew Lab Lv4.
+// Syllabus Week: a DMC 8 healing spell from Chemistry Lab Lv4.
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS, maxLevelForDmc } from '../src/config/buildings';
 import { SPELLS, SPELL_CAPACITY, SPELL_ORDER } from '../src/config/spells';
@@ -34,7 +34,7 @@ const hurt = (s: RaidSim, x: number, y: number, frac = 0.2): RU => {
 };
 
 describe('Syllabus Week', () => {
-  it('is brewed at Brew Lab Lv4, which needs DMC 8, and Lv4 holds one more spell', () => {
+  it('is brewed at Chemistry Lab Lv4, which needs DMC 8, and Lv4 holds one more spell', () => {
     expect(SPELL_ORDER).toContain('syllabus');
     expect(BUILDINGS.ssc.levels[SP.sscLevel - 1].dmc).toBe(8);
     expect(maxLevelForDmc('ssc', 7)).toBeLessThan(SP.sscLevel);
@@ -45,7 +45,7 @@ describe('Syllabus Week', () => {
     s.buildings.find((b) => b.type === 'dmc')!.level = 8;
     const lab = { id: s.nextId++, type: 'ssc' as const, x: 3, y: 3, level: 3 };
     s.buildings.push(lab);
-    expect(applyAction(s, { k: 'brew', type: 'syllabus' }).err).toBe('Requires Brew Lab Lv4');
+    expect(applyAction(s, { k: 'brew', type: 'syllabus' }).err).toBe('Requires Chemistry Lab Lv4');
     lab.level = 4;
     expect(applyAction(s, { k: 'brew', type: 'syllabus' }).err).toBeUndefined();
   });

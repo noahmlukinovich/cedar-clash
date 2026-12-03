@@ -136,7 +136,7 @@ export function spellsUsed(s: GameState): number {
 
 export function brewCheck(s: GameState, t: SpellType): string | null {
   const d = SPELLS[t];
-  if (sscLevel(s) < d.sscLevel) return `Requires Brew Lab Lv${d.sscLevel}`;
+  if (sscLevel(s) < d.sscLevel) return `Requires ${BUILDINGS.ssc.name} Lv${d.sscLevel}`;
   if (spellsUsed(s) + d.housing > spellCapacity(s)) return 'Spell capacity full!';
   if (!canAfford(s, d.res, d.cost)) return `Not enough ${resName(d.res)}`;
   return null;

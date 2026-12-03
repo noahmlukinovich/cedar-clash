@@ -258,7 +258,7 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   },
   ssc: {
     type: 'ssc',
-    name: 'Student Center Brew Lab',
+    name: 'Chemistry Lab',
     category: 'army',
     size: 3,
     desc: 'Brews spells. Lv1: All-Nighter. Lv2: Snow Day. Lv3: Chapel Announcement. Lv4 (DMC 8): Syllabus Week.',
