@@ -45,6 +45,20 @@ test('Next Base repeatedly skips without spending the army or trophies, charging
   }
   expect(await layoutProblems(page)).toEqual([]);
   await info.attach('next-base-scouting.png', { body: await page.screenshot(), contentType: 'image/png' });
+  // The generated campus may fill a short phone viewport after the final skip.
+  // Pan to legal deployment ground, just as a player would, before using the
+  // shared screen-space helper. Keep the actual deployment and assertions real.
+  await page.evaluate(async () => {
+    const { toWorld } = await import(String('/src/core/iso.ts'));
+    const r = (window as any).game.raid;
+    for (let y = 1; y < 39; y += .5) for (let x = 4; x < 36; x += .5) {
+      if (!r.sim.canDeploy(x, y) || !r.sim.canDeploy(x - 3, y) || !r.sim.canDeploy(x + 3, y)) continue;
+      const w = toWorld(x, y);
+      r.cam.stopFling(); r.cam.x = w.x; r.cam.y = w.y;
+      return;
+    }
+    throw new Error('Generated campus has no legal deployment corridor');
+  });
   const p = await deployPoint(page);
   await page.mouse.click(p.x, p.y);
   await expect.poll(() => page.evaluate(() => (window as any).game.raid.engine.deployedAny)).toBe(true);
