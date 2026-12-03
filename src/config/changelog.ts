@@ -10,6 +10,12 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    v: 68,
+    date: 'Dec 3, 2026',
+    title: 'Founder’s Hall finds its footing',
+    items: ['Founder’s Hall is now centered on its 3×3 lot. The base and walkway follow the game grid while the building keeps its original proportions.'],
+  },
+  {
     v: 67,
     date: 'Dec 3, 2026',
     title: 'A familiar face for Founder’s Hall',

@@ -1828,7 +1828,7 @@ function windowsDots(ctx: Ctx, h: number): void {
 }
 
 function faculty(ctx: Ctx, L: number): void {
-  drawFoundersHall(midnightRaw(ctx), 0, -12, { scale: .78, level: L, time: 0 });
+  drawFoundersHall(midnightRaw(ctx), 0, 0, { scale: .78, level: L, time: 0 });
 }
 
 

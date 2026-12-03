@@ -7,9 +7,15 @@ export function drawFoundersHall(ctx: CanvasRenderingContext2D, cx: number, cy: 
   ctx.save();ctx.translate(cx,cy);ctx.scale(scale,scale);
   const ink='#26303a',stone='#e8e2d1',shade='#c9c5b9';
   ctx.lineJoin='round';ctx.lineCap='round';
-  const p=([x,y,z]:V):[number,number]=>[(x-y)*.8660254,(x+y)*.5-z];
-  function poly(v:V[],color:string,stroke=true,w=.8):void {
-    ctx.beginPath();v.forEach((a,i)=>{const [x,y]=p(a);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.closePath();ctx.fillStyle=color;ctx.fill();if(stroke){ctx.strokeStyle=ink;ctx.lineWidth=w;ctx.stroke();}
+  // Preserve the approved building geometry; only recenter its original lot.
+  const p=([x,y,z]:V):[number,number]=>[(x-y+14)*.8660254,(x+y-14)*.5-z];
+  // The landscape slab independently follows the game's centered 3x3 grid.
+  const lot=([x,y,z]:V):[number,number]=>{
+    const u=x*3/152, v=(y-14)*3/88;
+    return [(u-v)*32/.78,((u+v)*16)/.78-z];
+  };
+  function poly(v:V[],color:string,stroke=true,w=.8,project=p):void {
+    ctx.beginPath();v.forEach((a,i)=>{const [x,y]=project(a);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.closePath();ctx.fillStyle=color;ctx.fill();if(stroke){ctx.strokeStyle=ink;ctx.lineWidth=w;ctx.stroke();}
   }
   function line(a:V,b:V,color=ink,w=.65):void {const A=p(a),B=p(b);ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke();}
   // Front planes run along x; the visible right-hand return runs along y.
@@ -62,13 +68,16 @@ export function drawFoundersHall(ctx: CanvasRenderingContext2D, cx: number, cy: 
     }
   }
   if(showBase){
-    poly([[-76,-30,-3],[76,-30,-3],[76,58,-3],[-76,58,-3]],'#828e82');
-    poly([[-76,-30,0],[76,-30,0],[76,58,0],[-76,58,0]],'#80ac52');
+    poly([[-76,-30,-3],[76,-30,-3],[76,58,-3],[-76,58,-3]],'#828e82',true,.8,lot);
+    poly([[-76,-30,0],[76,-30,0],[76,58,0],[-76,58,0]],'#80ac52',true,.8,lot);
     // Curved pale walk across the front lawn, as in the campus photographs.
     const walk:V[]=[];for(let i=0;i<=24;i++){const x=-75+i*150/24;walk.push([x,39+12*Math.cos(x/85),.2]);}
-    for(let i=24;i>=0;i--){const x=-75+i*150/24;walk.push([x,47+10*Math.cos(x/85),.2]);}poly(walk,'#d3c9b0',true,.55);
-    poly([[-8,28,.4],[8,28,.4],[11,56,.4],[-11,56,.4]],'#dcd4c1',true,.55);
-    if(level>=2){line([-76,58,.3],[76,58,.3],'#bfa464',1);}
+    for(let i=24;i>=0;i--){const x=-75+i*150/24;walk.push([x,47+10*Math.cos(x/85),.2]);}poly(walk,'#d3c9b0',true,.55,lot);
+    // Join the unchanged entrance to the walkway on the corrected landscape slab.
+    const entryWalk=[p([-8,28,.4]),p([8,28,.4]),lot([11,51,.4]),lot([-11,51,.4])];
+    ctx.beginPath();entryWalk.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    ctx.closePath();ctx.fillStyle='#dcd4c1';ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=.55;ctx.stroke();
+
   }
   // Broad brick wings, three complete rows of windows and shallow hipped roofs.
   brick(-66,-22,21,0,84);brick(22,66,21,0,84);brick(-23,21,66,0,84,true);
