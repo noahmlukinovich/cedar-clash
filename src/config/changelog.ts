@@ -10,6 +10,13 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    v: 67,
+    date: 'Dec 3, 2026',
+    title: 'A familiar face for Founder’s Hall',
+    items: ['Founder’s Hall now follows its Cedarville inspiration more closely, with red brickwork, tall white-framed windows, a stepped center facade and a white cupola beneath a copper-brown roof.'],
+  },
+
+  {
     v: 66,
     date: 'Dec 2, 2026',
     title: 'Meet the Chemistry Lab',
