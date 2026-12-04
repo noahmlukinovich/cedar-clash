@@ -1,4 +1,5 @@
 // Procedural building art, cached per (type, level, variant) into offscreen canvases.
+import { rivalThemeContext, type RivalThemeId } from './rivalThemes';
 import { BUILDINGS } from '../config/buildings';
 import { drawFoundersHall } from './foundersHall';
 import type { BuildingType } from '../config/types';
@@ -61,10 +62,19 @@ function midnightRaw(ctx: Ctx): Ctx { return midnightContexts.get(ctx)?.raw ?? c
 
 const SCALE = 2;
 const cache = new Map<string, Sprite>();
+// Keep only the current rival's colored sprites; scouting ten schools must not
+// retain ten complete sprite sets on a phone. Cedarville's cache stays separate.
+const campusCache = new Map<string, Sprite>();
+let cachedCampus: RivalThemeId | undefined;
 
-export function getBuildingSprite(type: BuildingType, level: number, variant = 0): Sprite {
-  const key = `${type}:${level}:${variant}`;
-  let s = cache.get(key);
+export function getBuildingSprite(type: BuildingType, level: number, variant = 0, campusTheme?: RivalThemeId): Sprite {
+  const key = `${type}:${level}:${variant}:${campusTheme ?? 'home'}`;
+  if (campusTheme && campusTheme !== cachedCampus) {
+    campusCache.clear();
+    cachedCampus = campusTheme;
+  }
+  const sprites = campusTheme ? campusCache : cache;
+  let s = sprites.get(key);
   if (s) return s;
   const size = BUILDINGS[type].size;
   const w = size * 64 + 48;
@@ -79,9 +89,9 @@ export function getBuildingSprite(type: BuildingType, level: number, variant = 0
   const ax = w / 2;
   const ay = top + size * 16;
   ctx.translate(ax, ay);
-  drawBuilding(ctx, type, level, variant);
+  drawBuilding(campusTheme ? rivalThemeContext(ctx, campusTheme, type) : ctx, type, level, variant);
   s = { canvas, ax: ax * SCALE, ay: ay * SCALE, scale: SCALE };
-  cache.set(key, s);
+  sprites.set(key, s);
   return s;
 }
 

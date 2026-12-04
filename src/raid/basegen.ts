@@ -24,6 +24,8 @@ export type Archetype = keyof typeof LAYOUT_INFO;
 export const ARCHETYPES = Object.keys(LAYOUT_INFO) as Archetype[];
 
 export interface BaseLayout {
+  /** Visual identity of one of the ten named computer rivals; absent for other bases. */
+  campusId?: string;
   name: string;
   tagline: string;
   dmc: number;
@@ -92,7 +94,7 @@ interface Box {
 }
 
 /** Working state while a base is being laid out. */
-class Plan {
+export class Plan {
   occ = new Uint8Array(GRID * GRID);
   pieces: BasePiece[] = [];
   walls: number;

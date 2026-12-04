@@ -10,6 +10,12 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    v: 70,
+    date: 'Dec 4, 2026',
+    title: 'More campuses to challenge',
+    items: ['Ten additional enemy campuses can now appear in Find a Rival, each with its own campus-inspired defensive layout and university color theme. Face storage vaults, protected trophy cores, split strongholds and ring defenses. Each school shows its mascot, and building levels and counts follow the matched DMC.'],
+  },
+  {
     v: 69,
     date: 'Dec 4, 2026',
     title: 'Campus Campaign, responsive raid cards and daily loot',

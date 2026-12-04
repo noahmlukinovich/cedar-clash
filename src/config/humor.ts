@@ -29,6 +29,20 @@ export const LOADING_TIPS: string[] = [
   'Loading... counting the bricks (we lost count)',
 ];
 
+/** Additional enemy campus identities supplied for regular rival scouting. */
+export const RIVAL_COLLEGES = [
+  { name: 'Central State University', mascot: 'Marauders' },
+  { name: 'Mount Vernon Nazarene University', mascot: 'Cougars' },
+  { name: 'Malone University', mascot: 'Pioneers' },
+  { name: 'Ohio Northern University', mascot: 'Polar Bears' },
+  { name: 'University of Findlay', mascot: 'Oilers' },
+  { name: 'Ashland University', mascot: 'Eagles' },
+  { name: 'Indiana Wesleyan University', mascot: 'Wildcats' },
+  { name: 'Hillsdale College', mascot: 'Chargers' },
+  { name: 'Taylor University', mascot: 'Trojans' },
+  { name: 'Liberty University', mascot: 'Flames' },
+] as const;
+
 export const RIVAL_NAMES: string[] = [
   'Rival State U',
   'Big Ten Wannabe College',
