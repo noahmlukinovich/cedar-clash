@@ -23,7 +23,7 @@ export interface RaidOutcome {
   chapel: number;
   cancelled: boolean;
   /** Daily Challenge raids only. */
-  daily?: { objectiveId: ObjectiveId; passed: boolean; reward: number };
+  daily?: { objectiveId: ObjectiveId; passed: boolean; reward: number; firstClear: boolean };
 }
 
 /** Builds the setup for a raid against a computer-generated campus. */
@@ -98,10 +98,15 @@ export function applyRaidOutcome(s: GameState, setup: RaidSetup, r: RaidResult):
   if (!r.deployedAny) return none;
   const challenge = challengeOf(setup);
   if (setup.kind === 'daily' && challenge) {
-    // A practice raid with a lent army: only the objective counts. No loot, trophies or troops spent.
+    // Only the first objective clear pays loot; practice never spends the lent army.
     const d = recordDaily(s, challenge, r.metrics);
+    const tuition = d.firstClear ? r.loot.tuition : 0;
+    const coffee = d.firstClear ? r.loot.coffee : 0;
+    const gotT = addRes(s, 'tuition', tuition);
+    const gotC = addRes(s, 'coffee', coffee);
     s.lastRaidClock = s.clock;
-    return { ...none, cancelled: false, win: d.passed, stars: r.stars, destruction: r.destruction, chapel: d.reward, daily: { objectiveId: challenge.objectiveId, ...d } };
+    return { ...none, cancelled: false, win: d.passed, stars: r.stars, destruction: r.destruction,
+      tuition, coffee, gotT, gotC, chapel: d.reward, daily: { objectiveId: challenge.objectiveId, ...d } };
   }
   for (const [t, n] of Object.entries(r.usedTroops) as [TroopType, number][]) s.army[t] = Math.max(0, (s.army[t] ?? 0) - n);
   for (const [t, n] of Object.entries(r.usedSpells) as [SpellType, number][]) s.spells[t] = Math.max(0, (s.spells[t] ?? 0) - n);

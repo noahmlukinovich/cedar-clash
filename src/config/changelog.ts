@@ -10,6 +10,12 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    v: 69,
+    date: 'Dec 4, 2026',
+    title: 'Responsive raid cards and daily loot',
+    items: ['Troop selection and hero abilities no longer lose clicks during hero health updates.', 'Your first successful Daily Challenge clear now awards the Tuition and Coffee you looted, alongside Chapel Credits. Failed attempts keep the reward available; subsequent clears are practice only. Storage limits still apply.'],
+  },
+  {
     v: 68,
     date: 'Dec 3, 2026',
     title: 'Founder’s Hall finds its footing',

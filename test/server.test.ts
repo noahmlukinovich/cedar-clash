@@ -268,7 +268,7 @@ describe('real raids', () => {
   });
 
   it('cannot finish someone else\'s raid or send malformed inputs', async () => {
-    patchState('Alice Hall', (s) => (s.army = { freshman: 5 }));
+    patchState('Alice Hall', (s) => { s.army = { freshman: 5 }; s.trainQueue = []; });
     const start = await alice.call<RaidStartResponse>('/api/raid/start', { kind: 'random', sim: SIM_VERSION });
     expect((await bob.call('/api/raid/finish', { raidId: start.data.raidId, inputs: [] })).status).toBe(404);
     expect((await alice.call('/api/raid/finish', { raidId: start.data.raidId, inputs: [{ t: -1, k: 'troop' }] })).status).toBe(400);
@@ -279,7 +279,7 @@ describe('real raids', () => {
   });
 
   it('settles an abandoned raid with the inputs it received', async () => {
-    patchState('Alice Hall', (s) => (s.army = { freshman: 6 }));
+    patchState('Alice Hall', (s) => { s.army = { freshman: 6 }; s.trainQueue = []; });
     const start = await alice.call<RaidStartResponse>('/api/raid/start', { kind: 'random', sim: SIM_VERSION });
     await alice.call('/api/raid/inputs', { raidId: start.data.raidId, inputs: [{ t: 0, k: 'troop', type: 'freshman', x: 1, y: 1 }] });
     // starting another raid settles the abandoned one first
@@ -575,7 +575,13 @@ describe('daily challenge on the server', () => {
     expect(o.stars).toBe(pick.result.stars);
     expect(fin.data.state.army).toEqual({ freshman: 7 });
     expect(fin.data.state.trophies).toBe(300);
-    expect(fin.data.state.resources.tuition).toBe(before.resources.tuition);
+    expect(o.tuition).toBe(passed ? pick.result.loot.tuition : 0);
+    expect(o.coffee).toBe(passed ? pick.result.loot.coffee : 0);
+    expect(fin.data.state.resources.tuition).toBe(before.resources.tuition + o.gotT);
+    expect(fin.data.state.resources.coffee).toBe(before.resources.coffee + o.gotC);
+    const retry = await alice.call<RaidFinishResponse>('/api/raid/finish', { raidId: start.data.raidId, inputs: pick.inputs });
+    expect(retry.data.state.resources).toEqual(fin.data.state.resources);
+    expect(retry.data.state.daily.attempts).toBe(1);
     expect(fin.data.state.daily).toMatchObject({ day: dayKey(), done: passed, attempts: 1 });
     if (passed) expect(o.daily?.reward).toBe(dailyFor(dayKey(), setup.daily!.dmc).reward);
 
@@ -583,8 +589,9 @@ describe('daily challenge on the server', () => {
     if (passed) {
       const again = await alice.call<RaidStartResponse>('/api/raid/start', { kind: 'daily', sim: SIM_VERSION });
       const fin2 = await alice.call<RaidFinishResponse>('/api/raid/finish', { raidId: again.data.raidId, inputs: pick.inputs });
-      expect(fin2.data.outcome.daily).toEqual({ objectiveId: o.daily!.objectiveId, passed: true, reward: 0 });
+      expect(fin2.data.outcome.daily).toEqual({ objectiveId: o.daily!.objectiveId, passed: true, reward: 0, firstClear: false });
       expect(fin2.data.state.daily.attempts).toBe(2);
+      expect(fin2.data.outcome).toMatchObject({ gotT: 0, gotC: 0, tuition: 0, coffee: 0 });
     }
   });
 

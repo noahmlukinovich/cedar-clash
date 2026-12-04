@@ -2467,6 +2467,7 @@ export class UI {
     box.appendChild(el('div', 'daily-title', `🎯 Daily Challenge: ${c.title}`));
     box.appendChild(el('div', '', `<b>${o.name}.</b> ${o.desc}`));
     box.appendChild(el('div', 'flavor', `Lent army (Lv${c.troopLevel}): ${troops.join(', ')}${spells.length ? ` + ${spells.join(', ')}` : ''}. Your own troops are not used, and you can retry as often as you like.`));
+    box.appendChild(el('div', 'flavor', p.done ? 'Today’s rewards are claimed. Replays are practice only.' : 'First successful completion: keep the Tuition and Coffee you loot, plus Chapel Credits. Failed attempts do not use up your reward.'));
     const b = el('button', `btn ${p.done ? 'gray' : 'purple'}`, p.done ? '✅ Cleared today · Play again for fun' : `Start (+${c.reward} ${icon('chapel', 22)})`);
     b.onclick = () => {
       sfx('click');

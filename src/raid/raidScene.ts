@@ -195,7 +195,7 @@ export class RaidScene implements Scene {
     const c = this.challenge;
     if (c) {
       const done = !this.replay && this.game.state.daily.day === c.day && this.game.state.daily.done;
-      const reward = this.replay ? '' : `<span class="rw">${done ? 'Already cleared today (practice run)' : `Reward: +${c.reward} ${icon('chapel', 16)}`}</span>`;
+      const reward = this.replay ? '' : `<span class="rw">${done ? 'Already cleared today (practice run)' : `First clear: +${c.reward} ${icon('chapel', 16)} + looted Tuition & Coffee`}</span>`;
       return `<div class="objective"><b>🎯 ${OBJECTIVES[c.objectiveId].desc}</b><span class="prog"></span>${reward}</div>`;
     }
     if (this.replay || this.kind === 'elephant' || this.kind === 'campaign') return '';
@@ -330,38 +330,52 @@ export class RaidScene implements Scene {
 
   private renderCards(): void {
     const bar = this.hudEls.bar;
-    bar.innerHTML = '';
+    if (!this.cards.length) {
+      if (!bar.children.length) bar.appendChild(el('div', 'hint stroke', 'No troops! (End the raid and train some.)'));
+      return;
+    }
+    // Keep card nodes (including the clicked thumbnail) alive across HUD refreshes.
+    // Replacing them during a press drops the subsequent click, especially while
+    // deployed heroes cause four health updates per second.
     this.cards.forEach((c, i) => {
-      const d = el('div', `dcard ${i === this.sel && !this.replay ? 'sel' : ''}`);
-      const n = this.count(c);
-      if (c.kind === 'troop') {
-        d.appendChild(unitThumb(c.type, 72, 66, this.engine.setup.troopLevels[c.type] ?? 1));
-        d.appendChild(el('div', 'n', `×${n}`));
-        d.appendChild(el('div', 'nm', TROOPS[c.type].short ?? TROOPS[c.type].name.split(' ')[0]));
-        if (n <= 0) d.classList.add('empty');
-      } else if (c.kind === 'hero') {
-        d.classList.add('hero');
-        d.appendChild(unitThumb(c.type, 72, 66, this.engine.setup.heroLevels[c.type] ?? 1));
-        d.appendChild(el('div', 'nm', HEROES[c.type].name.replace('The ', '')));
-        const u = this.deployed(c);
-        if (u) {
-          const hp = el('div', 'hpbar', `<div style="width:${Math.max(0, (u.hp / u.maxHp) * 100)}%"></div>`);
-          d.appendChild(hp);
-          if (!u.abilityUsed && !u.dead) d.appendChild(el('div', 'ability', HEROES[c.type].ability.name));
-          else d.classList.add('empty');
+      let d = bar.children[i] as HTMLElement | undefined;
+      if (!d) {
+        d = el('div', 'dcard');
+        if (c.kind === 'troop') {
+          d.appendChild(unitThumb(c.type, 72, 66, this.engine.setup.troopLevels[c.type] ?? 1));
+          d.appendChild(el('div', 'n'));
+          d.appendChild(el('div', 'nm', TROOPS[c.type].short ?? TROOPS[c.type].name.split(' ')[0]));
+        } else if (c.kind === 'hero') {
+          d.classList.add('hero');
+          d.appendChild(unitThumb(c.type, 72, 66, this.engine.setup.heroLevels[c.type] ?? 1));
+          d.appendChild(el('div', 'nm', HEROES[c.type].name.replace('The ', '')));
+          d.appendChild(el('div', 'hpbar', '<div></div>'));
+          d.appendChild(el('div', 'ability', HEROES[c.type].ability.name));
+        } else {
+          d.classList.add('spell');
+          d.appendChild(spellThumb(c.type, 72, 66));
+          d.appendChild(el('div', 'n'));
+          d.appendChild(el('div', 'nm', SPELLS[c.type].name));
         }
-      } else {
-        d.classList.add('spell');
-        d.appendChild(spellThumb(c.type, 72, 66));
-        d.appendChild(el('div', 'n', `×${n}`));
-        d.appendChild(el('div', 'nm', SPELLS[c.type].name));
-        if (n <= 0) d.classList.add('empty');
+        d.title = c.kind === 'troop' ? TROOPS[c.type].desc : c.kind === 'hero' ? HEROES[c.type].desc : SPELLS[c.type].desc;
+        if (!this.replay) d.onclick = () => this.clickCard(i);
+        bar.appendChild(d);
       }
-      d.title = c.kind === 'troop' ? TROOPS[c.type].desc : c.kind === 'hero' ? `${HEROES[c.type].desc}` : SPELLS[c.type].desc;
-      if (!this.replay) d.onclick = () => this.clickCard(i);
-      bar.appendChild(d);
+      d.classList.toggle('sel', i === this.sel && !this.replay);
+      if (c.kind === 'hero') {
+        const u = this.deployed(c);
+        const hp = d.querySelector<HTMLElement>('.hpbar')!;
+        const ability = d.querySelector<HTMLElement>('.ability')!;
+        hp.hidden = !u;
+        hp.firstElementChild!.setAttribute('style', `width:${u ? Math.max(0, u.hp / u.maxHp * 100) : 0}%`);
+        ability.hidden = !u || u.abilityUsed || u.dead;
+        d.classList.toggle('empty', !!u && (u.abilityUsed || u.dead));
+      } else {
+        const n = this.count(c);
+        d.querySelector('.n')!.textContent = `×${n}`;
+        d.classList.toggle('empty', n <= 0);
+      }
     });
-    if (!this.cards.length) bar.appendChild(el('div', 'hint stroke', 'No troops! (End the raid and train some.)'));
   }
 
   private clickCard(i: number): void {
@@ -1026,10 +1040,11 @@ export class RaidScene implements Scene {
     if (d) {
       const o = OBJECTIVES[d.objectiveId];
       m.body.appendChild(el('div', 'result-line', `${d.passed ? '✅' : '❌'} <b>${o.name}:</b> ${o.desc}`));
-      if (d.reward > 0) {
-        m.body.appendChild(el('div', 'loot-row', `<div>${icon('chapel', 34)} +${d.reward}</div>`));
+      if (d.firstClear) {
+        m.body.appendChild(el('div', 'loot-row', `<div>${icon('tuition', 34)} +${fmt(r.gotT)}</div><div>${icon('coffee', 34)} +${fmt(r.gotC)}</div><div>${icon('chapel', 34)} +${d.reward}</div>`));
+        if (r.gotT < r.tuition || r.gotC < r.coffee) m.body.appendChild(el('div', 'flavor', "Some loot was left behind: your storages are full! Upgrade the Cashier's Office / Rinnova."));
         m.body.appendChild(el('div', 'result-line flavor', pick(DAILY_DONE_LINES)));
-      } else if (d.passed) m.body.appendChild(el('div', 'result-line flavor', "You already collected today's Chapel Credits. That one was for the love of the game."));
+      } else if (d.passed) m.body.appendChild(el('div', 'result-line flavor', "You already collected today's rewards. That one was for the love of the game."));
       else m.body.appendChild(el('div', 'result-line flavor', 'No penalty, and your own army was not touched. Try a different opening: the campus is the same every attempt.'));
     } else {
       m.body.appendChild(el('div', 'result-line flavor', r.win ? pick(WIN_LINES) : pick(LOSE_LINES)));

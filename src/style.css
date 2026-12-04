@@ -1411,6 +1411,7 @@ button.up-main:hover {
 .dcard.hero {
   background: linear-gradient(#fff3c4, #e8c860);
 }
+.dcard .ability[hidden], .dcard .hpbar[hidden] { display: none; }
 .dcard .ability {
   position: absolute;
   inset: 0;
