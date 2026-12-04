@@ -395,3 +395,47 @@ test.describe('mouse (desktop stays the same)', () => {
     await expect.poll(() => units(page)).toBe(1);
   });
 });
+
+test('raid card presses survive hero health refreshes', async ({ page }, info) => {
+  await freshGame(page);
+  const slots = await page.evaluate(async () => {
+    const g=(window as any).game;
+    g.state.buildings.find((b:any)=>b.type==='dmc').level=3;
+    g.state.buildings.push({id:g.state.nextId++,type:'faculty',x:2,y:2,level:1});
+    g.state.army={freshman:8,athlete:4};g.state.trainQueue=[];
+    g.state.spells={allnighter:2};g.state.spellQueue=[];
+    await g.startRaid({kind:'campaign'});
+    const r=g.raid;
+    if (!r.engine.apply({t:0,k:'hero',type:'prof',x:1,y:1})) throw new Error('Hero fixture could not deploy');
+    r.renderCards();
+    (window as any).raidCardNodes=[...r.hud.querySelectorAll('.dcard')];
+    (window as any).raidCardThumbs=[...r.hud.querySelectorAll('.dcard canvas')];
+    return Object.fromEntries(r.cards.map((c:any,i:number)=>[c.type,i]));
+  });
+  const press = async (index:number):Promise<void> => {
+    const card=page.locator('.dcard').nth(index);
+    await card.scrollIntoViewIfNeeded();
+    const b=(await card.boundingBox())!,x=b.x+b.width/2,y=b.y+b.height/2;
+    if(isTouch(info.project.name)) {
+      const f=await Fingers.on(page);await f.press(x,y);await page.waitForTimeout(350);await f.release();
+    } else {
+      await page.mouse.move(x,y);await page.mouse.down();await page.waitForTimeout(350);await page.mouse.up();
+    }
+  };
+  await press(slots.athlete);
+  await expect(page.locator('.dcard').nth(slots.athlete)).toHaveClass(/sel/);
+  await press(slots.allnighter);
+  await expect(page.locator('.dcard').nth(slots.allnighter)).toHaveClass(/sel/);
+  const hero=page.locator('.dcard').nth(slots.prof);
+  await expect(hero.locator('.ability')).toBeVisible();
+  await press(slots.prof);
+  await expect.poll(()=>page.evaluate(()=>(window as any).game.raid.engine.inputs.filter((x:any)=>x.k==='ability'&&x.type==='prof').length)).toBe(1);
+  await expect(hero.locator('.ability')).toBeHidden();
+  await press(slots.prof);
+  expect(await page.evaluate(()=>(window as any).game.raid.engine.inputs.filter((x:any)=>x.k==='ability'&&x.type==='prof').length)).toBe(1);
+  expect(await page.evaluate(()=>{
+    const w=window as any,r=w.game.raid;
+    return w.raidCardNodes.every((n:Element,i:number)=>n===r.hud.querySelectorAll('.dcard')[i]) &&
+      w.raidCardThumbs.every((n:Element,i:number)=>n===r.hud.querySelectorAll('.dcard canvas')[i]);
+  })).toBe(true);
+});

@@ -1,6 +1,6 @@
 // Daily Challenge: one seeded raid per day, the same for everyone at the same DMC level.
-// The army is lent (yours is not spent), there is no loot and no trophy change, and it can be
-// retried freely. Meeting the day's objective pays Chapel Credits once per day.
+// The army is lent (yours is not spent), trophies never change, and it can be retried
+// freely. The first successful completion pays Chapel Credits plus the loot carried off.
 //
 // Days are UTC calendar days, so the browser and the server always agree on which challenge
 // is current. Shared by both: no DOM here.
@@ -181,17 +181,20 @@ export function dailyProgress(s: GameState, day = dayKey()): GameState['daily'] 
 }
 
 /** Record a finished attempt. Pays the reward the first time the objective is met that day. */
-export function recordDaily(s: GameState, c: DailyChallenge, m: DailyMetrics): { passed: boolean; reward: number } {
+export function recordDaily(s: GameState, c: DailyChallenge, m: DailyMetrics): { passed: boolean; reward: number; firstClear: boolean } {
+  const passed = OBJECTIVES[c.objectiveId].met(m);
+  // A late result must not erase newer progress and reopen a paid challenge.
+  if (s.daily.day && s.daily.day > c.day) return { passed, reward: 0, firstClear: false };
   const d = { ...dailyProgress(s, c.day) };
   d.attempts++;
   d.bestStars = Math.max(d.bestStars, m.stars);
-  const passed = OBJECTIVES[c.objectiveId].met(m);
+  const firstClear = passed && !d.done;
   let reward = 0;
-  if (passed && !d.done) {
+  if (firstClear) {
     d.done = true;
     reward = addRes(s, 'chapel', c.reward);
   }
   s.daily = d;
   if (reward > 0) bump(s, 'dailies');
-  return { passed, reward };
+  return { passed, reward, firstClear };
 }

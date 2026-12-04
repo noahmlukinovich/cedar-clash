@@ -1,3 +1,6 @@
+import { CAMPAIGN_MISSIONS, CAMPAIGN_REWARDS } from '../config/campaign';
+import { campaignStars, campaignUnlocked, campaignRemaining } from '../game/campaign';
+import { CAMPAIGN_POINTS, drawCampaignMap } from './campaignMap';
 import { publicPlayerProfile } from '../game/profile';
 import { BUILDINGS, SHOP_TABS, maxCount, maxLevelForDmc } from '../config/buildings';
 import { DEBUG_SPEEDS, MAX_DMC, SCOUT_COST_PER_DMC } from '../config/balance';
@@ -2402,6 +2405,57 @@ export class UI {
     m.body.innerHTML = leagueLadderArt({ trophies: view.trophies, best: view.bestTrophies, currentMin: cur.min, leagues: LEAGUES, matchmaking });
   }
 
+  // ---------- Single-player campaign ----------
+  openCampaign(selected = Math.max(0, this.state.campaign.findIndex(p=>p.stars===0)), tab = 'map'): void {
+    selected=Math.max(0,Math.min(CAMPAIGN_MISSIONS.length-1,selected));
+    const s=this.state,total=campaignStars(s);
+    const m=this.modal('Campus Campaign', {className:'campaign-modal',headIcon:icon('trophy',36),
+      tabs:[{id:'map',label:'Campaign map'},{id:'rewards',label:'Star rewards'}],activeTab:tab,
+      onTab:id=>this.openCampaign(selected,id)});
+    m.body.appendChild(el('div','campaign-summary',`${icon('star',26)} <b>${total} / 30 stars</b><span>${s.campaign.filter(p=>p.stars>0).length} / 10 campuses cleared</span>`));
+    if(tab==='rewards') {
+      m.body.appendChild(el('p','flavor','Only each map’s best stars count. Campaign achievement rewards are awarded automatically once when you reach the milestone.'));
+      for(const r of CAMPAIGN_REWARDS) {
+        const earned=!!s.achievements[r.id];
+        const card=el('div',`campaign-reward ${earned?'earned':''}`);
+        card.innerHTML=`<span>${icon(earned?'star':'starEmpty',34)}</span><div><b>${esc(r.name)}</b><div>${Math.min(total,r.stars)} / ${r.stars} campaign stars</div></div><strong>${icon('chapel',22)} ${r.reward}</strong><span>${earned?'Earned':'Locked'}</span>`;
+        m.body.appendChild(card);
+      }
+      return;
+    }
+    const layout=el('div','campaign-layout'),map=el('div','campaign-map'),canvas=el('canvas') as HTMLCanvasElement;
+    canvas.setAttribute('aria-hidden','true');map.appendChild(canvas);drawCampaignMap(canvas,s.campaign.map(p=>p.stars));
+    const aside=el('div','campaign-detail');
+    const nodes:HTMLButtonElement[]=[];
+    const details=():void=>{
+      const mission=CAMPAIGN_MISSIONS[selected],progress=s.campaign[selected],open=campaignUnlocked(s,mission.id),loot=campaignRemaining(s,mission.id);
+      nodes.forEach((n,i)=>n.classList.toggle('selected',i===selected));
+      aside.replaceChildren();
+      aside.appendChild(el('div','meta',`MISSION ${mission.id} OF 10 · DMC ${mission.dmc} DEFENSES`));
+      aside.appendChild(el('h3','',esc(mission.name)));
+      aside.appendChild(el('div','campaign-detail-stars',icon('star',25).repeat(progress.stars)+icon('starEmpty',25).repeat(3-progress.stars)));
+      aside.appendChild(el('b','',esc(mission.focus)));
+      aside.appendChild(el('p','campaign-brief',esc(mission.brief)));
+      const lootBox=el('div','campaign-loot',`<span>${icon('tuition',22)} ${fmt(loot.tuition)}</span><span>${icon('coffee',22)} ${fmt(loot.coffee)}</span>`);
+      aside.appendChild(lootBox);
+      aside.appendChild(el('p','flavor campaign-loot-note','Remaining loot. Replays improve stars and collect what is left; the loot pool does not refill. Your own army is used.'));
+      const attack=el('button',`btn ${open?'blue':'gray'} campaign-scout`,open?'Scout campus':'Locked');
+      attack.disabled=!open;attack.onclick=()=>{sfx('click');void this.game.startRaid({kind:'campaign',missionId:mission.id});};aside.appendChild(attack);
+      aside.appendChild(el('div','flavor',open?'Earn at least 1 star to unlock the next campus.':`Beat ${esc(CAMPAIGN_MISSIONS[selected-1].name)} first.`));
+    };
+    CAMPAIGN_MISSIONS.forEach((mission,i)=>{
+      const open=campaignUnlocked(s,mission.id),p=s.campaign[i],point=CAMPAIGN_POINTS[i];
+      const node=el('button',`campaign-node ${open?'unlocked':'locked'} ${p.stars?'cleared':''}`) as HTMLButtonElement;
+      node.style.left=`${point[0]/10.8}%`;node.style.top=`${point[1]/7.8}%`;
+      node.setAttribute('aria-label',`Mission ${mission.id}: ${mission.name}${open?'':' (locked)'}`);
+      node.innerHTML=`<span class="campaign-node-name">${esc(mission.name)}</span><span class="campaign-node-circle">${open?mission.id:'🔒'}</span><span class="campaign-node-stars">${icon('star',18).repeat(p.stars)}${icon('starEmpty',18).repeat(3-p.stars)}</span>`;
+      node.onclick=()=>{selected=i;sfx('click');details();};nodes.push(node);map.appendChild(node);
+    });
+    layout.append(map,aside);m.body.appendChild(layout);details();
+    const sig=JSON.stringify(s.campaign);
+    this.refreshModal=()=>{if(JSON.stringify(this.state.campaign)!==sig)this.openCampaign(selected,tab);};
+  }
+
   // ---------- Attack ----------
   openAttack(): void {
     const s = this.state;
@@ -2412,6 +2466,8 @@ export class UI {
     if (troops === 0 && heroes === 0) m.body.appendChild(el('div', 'flavor', 'You have no troops! Train some in the Army menu first. (Your Freshmen are still at orientation.)'));
     const col = el('div', 'col');
     col.style.marginTop = '12px';
+    const campaign=el('button','btn big blue',`🗺️ Campus Campaign · ${campaignStars(s)} / 30 stars`);
+    campaign.onclick=()=>{sfx('click');this.openCampaign();};col.appendChild(campaign);
     if (!s.campaignDone) {
       const b = el('button', 'btn big', '🏈 Raid "Rival State U"');
       b.title = 'A hand-built rival campus. A great first raid!';
@@ -2467,6 +2523,7 @@ export class UI {
     box.appendChild(el('div', 'daily-title', `🎯 Daily Challenge: ${c.title}`));
     box.appendChild(el('div', '', `<b>${o.name}.</b> ${o.desc}`));
     box.appendChild(el('div', 'flavor', `Lent army (Lv${c.troopLevel}): ${troops.join(', ')}${spells.length ? ` + ${spells.join(', ')}` : ''}. Your own troops are not used, and you can retry as often as you like.`));
+    box.appendChild(el('div', 'flavor', p.done ? 'Today’s rewards are claimed. Replays are practice only.' : 'First successful completion: keep the Tuition and Coffee you loot, plus Chapel Credits. Failed attempts do not use up your reward.'));
     const b = el('button', `btn ${p.done ? 'gray' : 'purple'}`, p.done ? '✅ Cleared today · Play again for fun' : `Start (+${c.reward} ${icon('chapel', 22)})`);
     b.onclick = () => {
       sfx('click');

@@ -1,3 +1,4 @@
+import { CAMPAIGN_REWARDS } from './campaign';
 // All the jokes live here so they're easy to tweak / extend.
 import type { EventType } from './types';
 // Noah & friends: add your own inside jokes to these arrays!
@@ -153,7 +154,8 @@ export type AchievementId =
   | 'wallbreaker'
   | 'dailyfirst'
   | 'dailyfive'
-  | 'climber';
+  | 'climber'
+  | 'campaign3' | 'campaign9' | 'campaign18' | 'campaign24' | 'campaign30';
 
 /** Display text + reward. The unlock rules live in src/game/achievements.ts. */
 export interface AchievementDef {
@@ -165,6 +167,7 @@ export interface AchievementDef {
 }
 
 export const ACHIEVEMENTS: AchievementDef[] = [
+  ...CAMPAIGN_REWARDS.map(m=>({id:m.id,name:m.name,desc:`Earn ${m.stars} campaign stars.`,reward:m.reward})),
   { id: 'deanslist', name: "Dean's List", desc: 'Win a raid with 3 stars.', reward: 15 },
   { id: 'probation', name: 'Academic Probation', desc: 'Lose 3 raids. Character building!', reward: 5 },
   { id: 'lakebridge', name: 'Walked Across the Lake Bridge', desc: 'Place a Cedar Lake on your campus.', reward: 5 },

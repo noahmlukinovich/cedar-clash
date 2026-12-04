@@ -1,3 +1,5 @@
+import { campaignUnlocked } from '../src/game/campaign';
+import { CAMPAIGN_MISSIONS } from '../src/config/campaign';
 // Server-side game rules: advancing time, applying actions, matchmaking, and settling raids
 // by replaying them. All of this is synchronous, so requests can't interleave mid-update.
 import { randomBytes, randomInt } from 'node:crypto';
@@ -221,7 +223,7 @@ export function baseFromState(s: GameState, name: string, attackerTrophies: numb
   };
 }
 
-export function startRaid(db: DB, userId: number, now: number, kind: unknown, revengeOf?: unknown, clientSim?: unknown): { raidId: string; setup: RaidSetup } {
+export function startRaid(db: DB, userId: number, now: number, kind: unknown, revengeOf?: unknown, clientSim?: unknown, missionId: unknown = 1): { raidId: string; setup: RaidSetup } {
   if (kind !== 'campaign' && kind !== 'random' && kind !== 'elephant' && kind !== 'revenge' && kind !== 'daily') throw new GameError('Bad request');
   // Clients from before versioning don't send it; they run version 1.
   if ((clientSim ?? 1) !== SIM_VERSION) throw new GameError('Cedarville Clash was updated. Reload the page to raid with the latest rules.', 426);
@@ -234,8 +236,9 @@ export function startRaid(db: DB, userId: number, now: number, kind: unknown, re
     let setup: RaidSetup;
     let defenderId: number | null = null;
     if (kind === 'campaign') {
-      if (s.campaignDone) throw new GameError('You already beat Rival State U');
-      setup = localSetup(s, 'campaign', cryptoRand);
+      if(typeof missionId !== 'number' || !Number.isInteger(missionId) || missionId<1 || missionId>CAMPAIGN_MISSIONS.length)throw new GameError('Invalid campaign mission');
+      if(!campaignUnlocked(s,missionId))throw new GameError('Beat the previous campaign map first!');
+      setup = localSetup(s, 'campaign', cryptoRand, missionId);
     } else if (kind === 'daily') {
       // Today's (UTC) challenge for the player's DMC level. Retries are free and unlimited.
       setup = dailySetup(s, dayKey(now));

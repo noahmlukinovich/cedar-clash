@@ -61,6 +61,8 @@ export interface SyncResponse extends StateMsg {
 
 export interface RaidStartRequest {
   kind: 'campaign' | 'random' | 'elephant' | 'revenge' | 'daily';
+  /** For 'campaign': fixed mission number, 1 through 10. */
+  missionId?: number;
   /** For 'revenge': the raid on you to answer. */
   raidId?: string;
   /** The client's SIM_VERSION; the server refuses to start a raid the client would play differently. */

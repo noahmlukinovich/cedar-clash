@@ -1,3 +1,4 @@
+import { freshCampaign, type CampaignStageProgress } from '../config/campaign';
 import type { AchievementId } from '../config/humor';
 import type { BeamMode, BuildingType, EventType, HeroType, ResourceId, SpellType, StatKey, TroopType } from '../config/types';
 import { BUILDINGS } from '../config/buildings';
@@ -88,6 +89,7 @@ export interface GameState {
   nextEventCheck: number;
   settings: { muted: boolean; speedIdx: number; debug: boolean };
   campaignDone: boolean;
+  campaign: CampaignStageProgress[];
   lastRaidClock: number;
   playerName: string;
   /** Saved base layouts (3 slots). The active slot always mirrors the live campus. */
@@ -121,7 +123,7 @@ export function renamePlayer(s: GameState, raw: string): string | null {
   return null;
 }
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export function newGame(): GameState {
   const s: GameState = {
@@ -147,6 +149,7 @@ export function newGame(): GameState {
     nextEventCheck: 60,
     settings: { muted: false, speedIdx: 0, debug: false },
     campaignDone: false,
+    campaign: freshCampaign(),
     lastRaidClock: 0,
     playerName: 'Your Campus',
     layouts: [null, null, null],

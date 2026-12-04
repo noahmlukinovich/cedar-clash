@@ -3,7 +3,8 @@ import { DAILY_REWARD_BASE, DAILY_REWARD_PER_DMC, MAX_DMC } from '../src/config/
 import { TROOPS } from '../src/config/troops';
 import { type DailyMetrics, OBJECTIVES, dailyBase, dailyFor, dailyProgress, dayKey, msUntilNextDaily, recordDaily } from '../src/game/daily';
 import { newGame } from '../src/game/state';
-import { replayRaid } from '../src/raid/engine';
+import { replayRaid, type RaidResult } from '../src/raid/engine';
+import { caps } from '../src/game/economy';
 import { applyRaidOutcome, dailySetup } from '../src/raid/outcome';
 import { footprint, playBot } from './helpers';
 
@@ -66,13 +67,13 @@ describe('daily challenge', () => {
     const s = newGame();
     const c = dailyFor('2027-03-09', 1);
     const start = s.resources.chapel;
-    expect(recordDaily(s, c, none)).toEqual({ passed: false, reward: 0 });
+    expect(recordDaily(s, c, none)).toEqual({ passed: false, reward: 0, firstClear: false });
     expect(dailyProgress(s, c.day)).toMatchObject({ done: false, attempts: 1 });
-    expect(recordDaily(s, c, win)).toEqual({ passed: true, reward: c.reward });
+    expect(recordDaily(s, c, win)).toEqual({ passed: true, reward: c.reward, firstClear: true });
     const afterFirst = s.resources.chapel;
     expect(afterFirst).toBeGreaterThanOrEqual(start + c.reward); // plus the "first daily" achievement
     expect(s.achievements.dailyfirst).toBe(true);
-    expect(recordDaily(s, c, win)).toEqual({ passed: true, reward: 0 });
+    expect(recordDaily(s, c, win)).toEqual({ passed: true, reward: 0, firstClear: false });
     expect(s.resources.chapel).toBe(afterFirst);
     expect(dailyProgress(s, c.day)).toMatchObject({ done: true, attempts: 3, bestStars: 3 });
     const tomorrow = dailyFor('2027-03-10', 1);
@@ -83,7 +84,7 @@ describe('daily challenge', () => {
 });
 
 describe('daily raids through the engine', () => {
-  it('lends the army: nothing of yours is spent, no loot or trophies change', () => {
+  it('lends the army without spending your troops or changing trophies', () => {
     const s = newGame();
     s.army = { freshman: 7 };
     s.trophies = 200;
@@ -99,7 +100,10 @@ describe('daily raids through the engine', () => {
     expect(r.daily?.passed).toBe(OBJECTIVES[r.daily!.objectiveId].met(result.metrics));
     expect(s.army).toEqual({ freshman: 7 });
     expect(s.trophies).toBe(200);
-    expect({ tuition: s.resources.tuition, coffee: s.resources.coffee }).toEqual(before);
+    expect(s.resources.tuition).toBe(before.tuition + r.gotT);
+    expect(s.resources.coffee).toBe(before.coffee + r.gotC);
+    expect(r.tuition).toBe(r.daily?.firstClear ? result.loot.tuition : 0);
+    expect(r.coffee).toBe(r.daily?.firstClear ? result.loot.coffee : 0);
     expect(s.stats.raids).toBeUndefined();
     expect(s.daily.attempts).toBe(1);
   });
@@ -123,5 +127,54 @@ describe('daily raids through the engine', () => {
     expect(m.lootFrac).toBeGreaterThanOrEqual(0);
     expect(m.lootFrac).toBeLessThanOrEqual(1);
     if (m.dmcDeadAt >= 0) expect(result.stars).toBeGreaterThanOrEqual(1);
+  });
+});
+
+/** Settlement fixtures isolate reward policy from the separately tested raid simulation. */
+function dailyResult(passed: boolean): RaidResult {
+  const setup = dailySetup(newGame(), '2027-03-09');
+  return { ...replayRaid(setup, [{ t: 0, k: 'end' }]), deployedAny: true,
+    stars: passed ? 3 : 0, destruction: passed ? 1 : 0,
+    loot: { tuition: 1200, coffee: 800 }, metrics: passed ? win : none };
+}
+
+describe('daily first-clear loot', () => {
+  it('keeps failed-attempt rewards available, pays actual looted resources once, and blocks repeats at another DMC', () => {
+    const s = newGame(); s.resources.tuition = 0; s.resources.coffee = 0;
+    s.army = { freshman: 7 }; s.spells = { allnighter: 2 }; s.trophies = 300;
+    const heroes = structuredClone(s.heroes), setup = dailySetup(s, '2027-03-09');
+    const lost = applyRaidOutcome(s, setup, dailyResult(false));
+    expect(lost).toMatchObject({ gotT: 0, gotC: 0, daily: { firstClear: false } });
+    expect(s.daily.done).toBe(false);
+    const clear = applyRaidOutcome(s, setup, dailyResult(true));
+    expect(clear).toMatchObject({ tuition: 1200, coffee: 800, gotT: 1200, gotC: 800, daily: { firstClear: true } });
+    expect(s.resources).toMatchObject({ tuition: 1200, coffee: 800 });
+    expect(s.army).toEqual({ freshman: 7 });expect(s.spells).toEqual({ allnighter: 2 });
+    expect(s.heroes).toEqual(heroes);expect(s.trophies).toBe(300);
+    s.buildings.find(b=>b.type==='dmc')!.level=8;
+    const again = applyRaidOutcome(s, dailySetup(s, setup.daily!.day), dailyResult(true));
+    expect(again).toMatchObject({ tuition: 0, coffee: 0, gotT: 0, gotC: 0, chapel: 0, daily: { firstClear: false } });
+    expect(s.resources).toMatchObject({ tuition: 1200, coffee: 800 });
+    expect(s.daily).toMatchObject({ done: true, attempts: 3 });
+  });
+
+  it('consumes the first clear even when storages are full; emptying them cannot farm practice runs', () => {
+    const s = newGame();s.resources = {...caps(s)};
+    const setup = dailySetup(s, '2027-03-09');
+    const clear = applyRaidOutcome(s, setup, dailyResult(true));
+    expect(clear).toMatchObject({ tuition: 1200, coffee: 800, gotT: 0, gotC: 0, daily: { firstClear: true } });
+    s.resources.tuition=0;s.resources.coffee=0;
+    expect(applyRaidOutcome(s, setup, dailyResult(true))).toMatchObject({ gotT: 0, gotC: 0, daily: { firstClear: false } });
+  });
+
+  it('pays again on the next day and rejects late old results without reopening newer rewards', () => {
+    const s=newGame();s.resources.tuition=0;s.resources.coffee=0;
+    const old=dailySetup(s,'2027-03-09'),next=dailySetup(s,'2027-03-10');
+    expect(applyRaidOutcome(s,old,dailyResult(true)).gotT).toBe(1200);
+    expect(applyRaidOutcome(s,next,dailyResult(true)).daily!.firstClear).toBe(true);
+    const progress=structuredClone(s.daily),resources={...s.resources};
+    expect(applyRaidOutcome(s,old,dailyResult(true))).toMatchObject({ gotT: 0, gotC: 0, chapel: 0, daily: { firstClear: false } });
+    expect(s.daily).toEqual(progress);expect(s.resources).toEqual(resources);
+    expect(applyRaidOutcome(s,next,dailyResult(true)).daily!.firstClear).toBe(false);
   });
 });
