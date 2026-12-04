@@ -5,6 +5,7 @@ import { SPELLS } from '../config/spells';
 import { HEROES, TROOPS } from '../config/troops';
 import type { BuildingType, EventType, HeroType, ResourceId, SpellType, TroopType } from '../config/types';
 import { ensureLayouts } from './layouts';
+import { readCampaign } from './campaign';
 import { mergeHeroHomes } from './heroHomes';
 import { readSavedArmy, SAVED_ARMY_SLOTS } from './savedArmies';
 import { type ActiveEvent, type BuildingInst, type GameState, type HeroState, type Layout, type QueueItem, SAVE_VERSION, type Timer, newGame } from './state';
@@ -38,6 +39,7 @@ type AnySave = Record<string, unknown> & { version?: number };
  * v2 lacked heroes / spells / events.
  * v3 lacked base layouts.
  * v4 lacked the Daily Challenge.
+ * v6 tracked only the tutorial win, without per-campus campaign progress.
  * v5 used separate Faculty Office / President’s House buildings; sanitize merges them.
  */
 const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
@@ -68,6 +70,7 @@ const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
     return s;
   },
   5: (s) => { s.version = 6; return s; },
+  6: (s) => { s.campaign = readCampaign(s.campaign, s.campaignDone === true); s.version = 7; return s; },
   4: (s) => {
     s.daily = s.daily ?? newGame().daily;
     s.version = 5;
@@ -249,7 +252,8 @@ export function sanitize(raw: AnySave): GameState {
     events,
     nextEventCheck: num(raw.nextEventCheck, clock + 60),
     settings: { muted: bool(settings.muted), speedIdx: int(settings.speedIdx, 0, 0, 2), debug: bool(settings.debug) },
-    campaignDone: bool(raw.campaignDone),
+    campaignDone: bool(raw.campaignDone) || readCampaign(raw.campaign)[0].stars > 0,
+    campaign: readCampaign(raw.campaign, bool(raw.campaignDone)),
     lastRaidClock: num(raw.lastRaidClock, 0),
     playerName: str(raw.playerName, fresh.playerName).slice(0, 40),
     layouts: layouts(raw.layouts),

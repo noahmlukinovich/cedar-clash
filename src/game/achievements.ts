@@ -2,6 +2,7 @@
 // Each achievement is one row in ACHIEVEMENT_RULES: a test on the game state. Game code only
 // records what happened (`bump`); it never needs to know which achievement that might earn.
 // Unlocking pays the achievement's Chapel Credit reward. Shared by the browser and the server.
+import { campaignStars } from './campaign';
 import { ACHIEVEMENTS, type AchievementId } from '../config/humor';
 import type { StatKey } from '../config/types';
 import { bus } from '../core/bus';
@@ -22,6 +23,11 @@ export function bump(s: GameState, key: StatKey, n = 1): void {
 const dmc = (s: GameState): number => s.buildings.find((b) => b.type === 'dmc')?.level ?? 1;
 
 export const ACHIEVEMENT_RULES: Record<AchievementId, (s: GameState) => boolean> = {
+  campaign3: s=>campaignStars(s)>=3,
+  campaign9: s=>campaignStars(s)>=9,
+  campaign18: s=>campaignStars(s)>=18,
+  campaign24: s=>campaignStars(s)>=24,
+  campaign30: s=>campaignStars(s)>=30,
   deanslist: (s) => stat(s, 'threeStars') >= 1,
   probation: (s) => stat(s, 'losses') >= 3,
   lakebridge: (s) => stat(s, 'lakesBuilt') >= 1,

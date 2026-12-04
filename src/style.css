@@ -2297,3 +2297,48 @@ kbd {
   .founders-hero canvas { width: 100px; height: 106px; }
   .founders-hero h3 { font-size: 18px; }
 }
+
+/* ---------- Campus campaign ---------- */
+.modal.campaign-modal { width: min(1280px, 96vw); }
+.campaign-summary { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; }
+.campaign-summary span { margin-left: auto; color: #5c6c71; }
+.campaign-layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 14px; }
+.campaign-map { position: relative; aspect-ratio: 1080 / 780; min-width: 0; overflow: hidden; border: 3px solid #10233b; border-radius: 16px; background: #8fbf55; }
+.campaign-map canvas { width: 100%; height: 100%; display: block; }
+.campaign-node { position: absolute; transform: translate(-50%, -50%); width: 48px; height: 48px; padding: 0; background: transparent; border: 0; cursor: pointer; color: #fff; font: inherit; }
+.campaign-node-circle { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: auto; border: 3px solid #14233b; border-radius: 50%; background: linear-gradient(#78c2ff, #2564a6); box-shadow: 0 4px #29422e; font-weight: 900; font-size: 23px; text-shadow: 1px 2px #13223b; }
+.campaign-node.cleared .campaign-node-circle { background: linear-gradient(#ffe377,#c99515); }
+.campaign-node.locked .campaign-node-circle { background: linear-gradient(#bcc8c1,#7f9388); font-size: 19px; }
+.campaign-node.selected .campaign-node-circle { outline: 4px solid #fff47a; outline-offset: 2px; }
+.campaign-node:focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 50%; }
+.campaign-node-name { position: absolute; left: 50%; bottom: calc(100% + 5px); transform: translateX(-50%); width: 130px; font-size: 13px; line-height: 1.1; font-weight: 900; -webkit-text-stroke: 2.5px #132a32; paint-order: stroke fill; text-shadow: 0 1px #132a32; }
+.campaign-node-stars { display: flex; justify-content: center; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); }
+.campaign-detail { padding: 14px; border: 2px solid #c6b891; border-radius: 15px; background: #efe4c9; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.campaign-detail h3 { margin: 0; font-size: 26px; line-height: 1.1; }
+.campaign-detail p { margin: 0; }
+.campaign-detail-stars { display: flex; }
+.campaign-loot { display: flex; flex-wrap: wrap; gap: 12px; font-weight: 900; }
+.campaign-loot span { display: flex; align-items: center; gap: 5px; }
+.campaign-scout { margin-top: auto; min-height: 48px; }
+.campaign-reward { display: grid; grid-template-columns: 36px 1fr auto auto; gap: 12px; align-items: center; border: 2px solid #c0b490; border-radius: 14px; padding: 14px; margin: 10px 0; background: #e5dfcd; }
+.campaign-reward.earned { background: #dcecca; border-color: #a5b48b; }
+.campaign-reward strong { display: flex; align-items: center; gap: 5px; }
+@media (max-height: 500px) {
+  .campaign-layout { grid-template-columns: minmax(0,1fr) 220px; gap: 8px; }
+  .campaign-detail { padding: 9px; gap: 6px; }
+  .campaign-detail h3 { font-size: 20px; }
+  .campaign-detail .campaign-brief, .campaign-loot-note { display: none; }
+  .campaign-node-name { width: 94px; font-size: 10px; bottom: calc(100% + 2px); }
+  .campaign-node-circle { width: 38px; height: 38px; font-size: 20px; }
+  .campaign-node-stars svg { width: 13px; height: 13px; }
+}
+@media (max-width: 650px) {
+  .campaign-layout { grid-template-columns: 1fr; }
+  .campaign-reward { grid-template-columns: 30px 1fr auto; }
+  .campaign-reward > span:last-child { grid-column: 2 / -1; }
+}
+@media (min-width: 651px) and (max-height: 500px) {
+  .campaign-map { height: 210px; aspect-ratio: auto; }
+  .campaign-node-name { display: none; }
+  .campaign-detail > b, .campaign-detail-stars, .campaign-detail > .flavor { display: none; }
+}

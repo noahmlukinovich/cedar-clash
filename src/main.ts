@@ -344,7 +344,7 @@ export class Game {
     window.addEventListener('pointerdown', () => unlockAudio());
   }
 
-  async startRaid(opts: { kind: RaidStartRequest['kind']; raidId?: string }): Promise<void> {
+  async startRaid(opts: { kind: RaidStartRequest['kind']; raidId?: string; missionId?: number }): Promise<void> {
     if (this.raid || this.visiting) return;
     let setup: RaidSetup;
     let settle: (engine: import('./raid/engine').RaidEngine) => Promise<RaidOutcome>;
@@ -354,7 +354,7 @@ export class Game {
       try {
         const msg = { random: 'Looking for a rival campus…', revenge: 'Revenge is a dish best served… now.', daily: "Opening today's challenge…" } as Record<string, string>;
         this.ui.toast(msg[opts.kind] ?? 'Heading out…');
-        r = await online.startRaid(opts.kind, opts.raidId);
+        r = await online.startRaid(opts.kind, opts.raidId, opts.missionId);
       } catch (e) {
         this.ui.toast((e as Error).message, 'bad');
         sfx('error');
@@ -381,6 +381,10 @@ export class Game {
       if (scoutCost > 0 && !spend(this.state, 'tuition', scoutCost)) return;
       // scoutCost is stored with the raid so it can be refunded if a game update calls it off
       if (opts.kind === 'daily') setup = dailySetup(this.state);
+      else if (opts.kind === 'campaign') {
+        try { setup=localSetup(this.state,'campaign',Math.random,opts.missionId??1); }
+        catch(e) { this.ui.toast((e as Error).message,'bad');return; }
+      }
       else setup = scoutCost > 0 ? { ...localSetup(this.state, opts.kind), scoutCost } : localSetup(this.state, opts.kind);
       savePendingRaid({ setup, inputs: [] });
       settle = async (engine) => {

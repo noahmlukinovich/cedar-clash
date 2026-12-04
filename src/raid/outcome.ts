@@ -1,3 +1,5 @@
+import { CAMPAIGN_MISSIONS } from '../config/campaign';
+import { campaignBase, campaignRemaining, campaignUnlocked, recordCampaign } from '../game/campaign';
 // Applies a finished raid to the attacker's GameState. Shared by the offline client and
 // the server (which runs it on the verified replay result).
 import { THREE_STAR_CHAPEL } from '../config/balance';
@@ -7,7 +9,7 @@ import { bump, checkAchievements } from '../game/achievements';
 import { addRes, dmcLevel, hasEvent } from '../game/economy';
 import type { GameState } from '../game/state';
 import { type DailyChallenge, type ObjectiveId, dailyBase, dailyFor, dayKey, recordDaily } from '../game/daily';
-import { type Archetype, generateBase, rivalStateU } from './basegen';
+import { type Archetype, generateBase } from './basegen';
 import { baseForMatchup, findRival } from './matchmaking';
 import { type RaidKind, type RaidResult, type RaidSetup, SIM_VERSION } from './engine';
 
@@ -22,15 +24,19 @@ export interface RaidOutcome {
   trophyDelta: number;
   chapel: number;
   cancelled: boolean;
+  campaign?: { missionId: number; previousStars: number; bestStars: number; totalStars: number };
   /** Daily Challenge raids only. */
   daily?: { objectiveId: ObjectiveId; passed: boolean; reward: number; firstClear: boolean };
 }
 
 /** Builds the setup for a raid against a computer-generated campus. */
-export function localSetup(s: GameState, kind: 'campaign' | 'random' | 'elephant', rand: () => number = Math.random): RaidSetup {
+export function localSetup(s: GameState, kind: 'campaign' | 'random' | 'elephant', rand: () => number = Math.random, missionId = 1): RaidSetup {
   const dl = dmcLevel(s);
   let base;
-  if (kind === 'campaign') base = rivalStateU();
+  if (kind === 'campaign') {
+    if(!campaignUnlocked(s,missionId))throw new Error('Beat the previous campaign map first!');
+    base=campaignBase(missionId);base.loot=campaignRemaining(s,missionId);
+  }
   else if (kind === 'random') {
     // Matched to trophies: see src/raid/matchmaking.ts.
     const m = findRival(s.trophies, dl, rand, s.lastRival as Archetype | undefined);
@@ -44,10 +50,11 @@ export function localSetup(s: GameState, kind: 'campaign' | 'random' | 'elephant
   }
   return {
     kind,
+    ...(kind === 'campaign' ? { campaign: { missionId } } : {}),
     simVersion: SIM_VERSION,
     base,
-    seed: (rand() * 2 ** 31) | 0,
-    wind: rand() < 0.35,
+    seed: kind === 'campaign' ? CAMPAIGN_MISSIONS[missionId-1].seed : (rand() * 2 ** 31) | 0,
+    wind: kind !== 'campaign' && rand() < 0.35,
     ringBySpring: hasEvent(s, 'ringbyspring'),
     troopLevels: { ...s.troopLevels },
     heroLevels: { prof: s.heroes.prof.level, president: s.heroes.president.level },
@@ -116,15 +123,17 @@ export function applyRaidOutcome(s: GameState, setup: RaidSetup, r: RaidResult):
 
   const stars = r.stars;
   const win = stars > 0;
-  const tuition = r.loot.tuition + (r.bonus?.tuition ?? 0);
-  const coffee = r.loot.coffee + (r.bonus?.coffee ?? 0);
+  const earned = { tuition:r.loot.tuition+(r.bonus?.tuition??0), coffee:r.loot.coffee+(r.bonus?.coffee??0) };
+  const campaign = setup.kind === 'campaign' && setup.campaign ? recordCampaign(s,setup.campaign.missionId,stars,earned) : undefined;
+  const tuition = campaign ? campaign.tuition : earned.tuition;
+  const coffee = campaign ? campaign.coffee : earned.coffee;
   const gotT = addRes(s, 'tuition', tuition);
   const gotC = addRes(s, 'coffee', coffee);
   const td = trophyDelta(setup, stars);
   s.trophies = Math.max(0, s.trophies + td);
   s.bestTrophies = Math.max(s.bestTrophies, s.trophies);
   let chapel = 0;
-  if (stars === 3) {
+  if (stars === 3 && (!campaign || campaign.firstThreeStars)) {
     chapel = THREE_STAR_CHAPEL;
     addRes(s, 'chapel', chapel);
     bump(s, 'threeStars');
@@ -144,5 +153,5 @@ export function applyRaidOutcome(s: GameState, setup: RaidSetup, r: RaidResult):
   if (setup.kind === 'campaign' && win) s.campaignDone = true;
   checkAchievements(s); // trophy milestones
   fillArmy(s); // the reserve army moves into the space the raid just freed
-  return { win, stars, destruction: r.destruction, tuition, coffee, gotT, gotC, trophyDelta: td, chapel, cancelled: false };
+  return { win, stars, destruction: r.destruction, tuition, coffee, gotT, gotC, trophyDelta: td, chapel, cancelled: false, ...(campaign ? { campaign: { missionId:campaign.missionId,previousStars:campaign.previousStars,bestStars:campaign.bestStars,totalStars:campaign.totalStars } } : {}) };
 }

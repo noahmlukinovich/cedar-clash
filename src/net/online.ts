@@ -160,9 +160,9 @@ export class OnlineSession {
     }
   }
 
-  async startRaid(kind: RaidStartRequest['kind'], raidId?: string): Promise<RaidStartResponse> {
+  async startRaid(kind: RaidStartRequest['kind'], raidId?: string, missionId?: number): Promise<RaidStartResponse> {
     await this.flush();
-    return api<RaidStartResponse>('/api/raid/start', { kind, sim: SIM_VERSION, ...(raidId ? { raidId } : {}) } satisfies RaidStartRequest);
+    return api<RaidStartResponse>('/api/raid/start', { kind, sim: SIM_VERSION, ...(raidId ? { raidId } : {}), ...(missionId !== undefined ? { missionId } : {}) } satisfies RaidStartRequest);
   }
 
   private lastPushed = 0;

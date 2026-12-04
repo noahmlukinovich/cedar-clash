@@ -1047,18 +1047,24 @@ export class RaidScene implements Scene {
       } else if (d.passed) m.body.appendChild(el('div', 'result-line flavor', "You already collected today's rewards. That one was for the love of the game."));
       else m.body.appendChild(el('div', 'result-line flavor', 'No penalty, and your own army was not touched. Try a different opening: the campus is the same every attempt.'));
     } else {
+      if(r.campaign)m.body.appendChild(el('div','result-line',`Campaign map ${r.campaign.missionId}: best ${r.campaign.bestStars}/3 stars · total ${r.campaign.totalStars}/30${r.campaign.bestStars>r.campaign.previousStars?' · New best!':''}`));
       m.body.appendChild(el('div', 'result-line flavor', r.win ? pick(WIN_LINES) : pick(LOSE_LINES)));
       const loot = el('div', 'loot-row');
       loot.innerHTML = `<div>${icon('tuition', 34)} +${fmt(r.gotT)}</div><div>${icon('coffee', 34)} +${fmt(r.gotC)}</div><div>${icon('trophy', 34)} ${r.trophyDelta >= 0 ? '+' : ''}${r.trophyDelta}</div>${r.chapel ? `<div>${icon('chapel', 34)} +${r.chapel}</div>` : ''}`;
       m.body.appendChild(loot);
       if (r.gotT < r.tuition || r.gotC < r.coffee) m.body.appendChild(el('div', 'flavor', "Some loot was left behind: your storages are full! Upgrade the Cashier's Office / Rinnova."));
-      if (this.kind === 'campaign' && r.win) m.body.appendChild(el('div', 'result-line', '🎉 Random rivals unlocked! Use <b>Find a Rival</b> from the Attack menu.'));
+      if (r.campaign?.missionId === 1 && r.campaign.previousStars === 0 && r.win) m.body.appendChild(el('div', 'result-line', '🎉 Random rivals unlocked! Use <b>Find a Rival</b> from the Attack menu.'));
     }
     this.addReplayButtons(
       m.body,
       { setup: this.setup, inputs: this.engine.inputs.slice(), attacker: this.game.online?.user.name ?? (this.game.state.playerName || 'You'), stars: r.stars, destruction: r.destruction },
       'Watch replay',
     );
+    if(r.campaign) {
+      const campaign=el('button','btn blue','Campaign map');
+      campaign.onclick=()=>{ui.closeModal();ui.openCampaign(Math.min(9,r.campaign!.missionId));};
+      m.body.querySelector('.result-btns')?.appendChild(campaign);
+    }
     if (d && !d.passed) {
       const again = el('button', 'btn big purple', '🔁 Try again');
       again.onclick = () => {

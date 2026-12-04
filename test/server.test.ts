@@ -7,6 +7,7 @@ import { SIM_VERSION, replayRaid } from '../src/raid/engine';
 import type { GameState } from '../src/game/state';
 import { OBJECTIVES, dailyFor, dayKey } from '../src/game/daily';
 import { playBot } from './helpers';
+import { freshCampaign } from '../src/config/campaign';
 
 let srv: ReturnType<typeof startServer>;
 let base = '';
@@ -660,5 +661,46 @@ describe('load status', () => {
     expect(r.data.last15Minutes.raidChecks).toBeGreaterThanOrEqual(1);
     expect(r.data.last15Minutes.raidCheckMaxMs).toBeGreaterThan(0);
     expect(JSON.stringify(r.data)).not.toContain('Alice');
+  });
+});
+
+
+describe('sequential campaign on the server', () => {
+  it('validates missions, verifies progress by replay, and pays a finite pool only once', async () => {
+    patchState('Alice Hall', s => {
+      s.campaign=freshCampaign();s.campaignDone=false;s.trainQueue=[];s.spells={};s.events=[];
+      s.buildings.find(b=>b.type==='dmc')!.level=8;
+      s.army={freshman:100,athlete:30,engineer:5};
+      s.troopLevels.freshman=7;s.troopLevels.athlete=7;s.troopLevels.engineer=7;
+      s.resources.tuition=0;s.resources.coffee=0;s.trophies=300;
+    });
+    for(const missionId of [0,-1,1.5,11,'2',null]) {
+      const bad=await alice.call('/api/raid/start',{kind:'campaign',sim:SIM_VERSION,missionId});
+      expect(bad.status).toBe(400);
+    }
+    expect((await alice.call('/api/raid/start',{kind:'campaign',sim:SIM_VERSION,missionId:2})).status).toBe(400);
+    const start=await alice.call<RaidStartResponse>('/api/raid/start',{kind:'campaign',sim:SIM_VERSION,missionId:1});
+    expect(start.status).toBe(200);expect(start.data.setup.campaign).toEqual({missionId:1});
+    let pick=playBot(start.data.setup,0);
+    for(let dir=1;dir<8&&pick.result.stars<3;dir++)pick=playBot(start.data.setup,dir);
+    expect(pick.result.stars).toBe(3);
+    const fin=await alice.call<RaidFinishResponse>('/api/raid/finish',{raidId:start.data.raidId,inputs:pick.inputs});
+    expect(fin.status).toBe(200);expect(fin.data.outcome.campaign).toMatchObject({missionId:1,bestStars:3,totalStars:3});
+    expect(fin.data.outcome.trophyDelta).toBe(0);expect(fin.data.state.trophies).toBe(300);
+    expect(fin.data.state.campaignDone).toBe(true);expect(fin.data.state.campaign[0]).toEqual({stars:3,tuitionClaimed:600,coffeeClaimed:400});
+    expect(fin.data.outcome).toMatchObject({gotT:600,gotC:400});expect(fin.data.state.achievements.campaign3).toBe(true);
+    const retry=await alice.call<RaidFinishResponse>('/api/raid/finish',{raidId:start.data.raidId,inputs:pick.inputs});
+    expect(retry.data.state.resources).toEqual(fin.data.state.resources);expect(retry.data.state.campaign).toEqual(fin.data.state.campaign);
+    patchState('Alice Hall',s=>{s.army={freshman:100,athlete:30,engineer:5};s.trainQueue=[];});
+    const replay=await alice.call<RaidStartResponse>('/api/raid/start',{kind:'campaign',sim:SIM_VERSION,missionId:1});
+    expect(replay.status).toBe(200);expect(replay.data.setup.base.loot).toEqual({tuition:0,coffee:0});
+    expect(replay.data.setup.base.pieces).toEqual(start.data.setup.base.pieces);
+    const repeat=await alice.call<RaidFinishResponse>('/api/raid/finish',{raidId:replay.data.raidId,inputs:pick.inputs});
+    expect(repeat.data.outcome).toMatchObject({gotT:0,gotC:0,chapel:0});expect(repeat.data.state.campaign[0].stars).toBe(3);
+    const next=await alice.call<RaidStartResponse>('/api/raid/start',{kind:'campaign',sim:SIM_VERSION,missionId:2});
+    expect(next.status).toBe(200);expect(next.data.setup.campaign).toEqual({missionId:2});
+    const cancel=await alice.call<RaidFinishResponse>('/api/raid/finish',{raidId:next.data.raidId,inputs:[{t:0,k:'end'}]});
+    expect(cancel.data.state.campaign[1]).toEqual({stars:0,tuitionClaimed:0,coffeeClaimed:0});
+    expect((await alice.call('/api/raid/start',{kind:'campaign',sim:SIM_VERSION,missionId:3})).status).toBe(400);
   });
 });

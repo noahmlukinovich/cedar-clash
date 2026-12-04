@@ -12,8 +12,8 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     v: 69,
     date: 'Dec 4, 2026',
-    title: 'Responsive raid cards and daily loot',
-    items: ['Troop selection and hero abilities no longer lose clicks during hero health updates.', 'Your first successful Daily Challenge clear now awards the Tuition and Coffee you looted, alongside Chapel Credits. Failed attempts keep the reward available; subsequent clears are practice only. Storage limits still apply.'],
+    title: 'Campus Campaign, responsive raid cards and daily loot',
+    items: ['Explore ten single-player campuses on the Campus Campaign map. Earn at least one star to unlock the next campus, improve your best stars on replays, and collect a finite pool of Tuition and Coffee from each campus.', 'Campaign star achievements award 15, 40, 70, 150 and 300 Chapel Credits at 3, 9, 18, 24 and 30 stars. Rewards are awarded automatically; storage limits apply.', 'Troop selection and hero abilities no longer lose clicks during hero health updates.', 'Your first successful Daily Challenge clear now awards the Tuition and Coffee you looted, alongside Chapel Credits. Failed attempts keep the reward available; subsequent clears are practice only. Storage limits still apply.'],
   },
   {
     v: 68,
