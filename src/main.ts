@@ -69,6 +69,7 @@ export class Game {
   private pendingNotes: Note[] = [];
   private pendingDefenses: DefenseEntry[] = [];
   private raidId: string | null = null;
+  private startingRaid = false;
   private visiting = false;
   /** Offline, but a game server is reachable (offer "play online" in settings). */
   serverAvailable = false;
@@ -344,65 +345,75 @@ export class Game {
     window.addEventListener('pointerdown', () => unlockAudio());
   }
 
-  async startRaid(opts: { kind: RaidStartRequest['kind']; raidId?: string; missionId?: number }): Promise<void> {
-    if (this.raid || this.visiting) return;
-    let setup: RaidSetup;
-    let settle: (engine: import('./raid/engine').RaidEngine) => Promise<RaidOutcome>;
-    const online = this.online;
-    if (online) {
-      let r;
-      try {
-        const msg = { random: 'Looking for a rival campus…', revenge: 'Revenge is a dish best served… now.', daily: "Opening today's challenge…" } as Record<string, string>;
-        this.ui.toast(msg[opts.kind] ?? 'Heading out…');
-        r = await online.startRaid(opts.kind, opts.raidId, opts.missionId);
-      } catch (e) {
-        this.ui.toast((e as Error).message, 'bad');
-        sfx('error');
-        // 426: the server runs newer raid rules than this copy of the game
-        if (e instanceof ApiError && e.status === 426) this.ui.showUpdateBar('update');
-        return;
+  async startRaid(opts: { kind: RaidStartRequest['kind']; raidId?: string; missionId?: number }, replacing?: RaidScene): Promise<void> {
+    if (this.startingRaid || this.visiting) return;
+    if (replacing ? this.raid !== replacing || this.scene !== replacing : this.raid !== null || this.scene !== this.village) return;
+    this.startingRaid = true;
+    try {
+      let setup: RaidSetup;
+      let settle: (engine: import('./raid/engine').RaidEngine) => Promise<RaidOutcome>;
+      const online = this.online;
+      if (online) {
+        let r;
+        let dismissLoading: (() => void) | undefined;
+        try {
+          const msg = { random: 'Looking for a rival campus…', revenge: 'Revenge is a dish best served… now.', daily: "Opening today's challenge…" } as Record<string, string>;
+          // During Next Base, the locked scout already says Searching… .
+          if (!replacing) dismissLoading = this.ui.toast(msg[opts.kind] ?? 'Heading out…');
+          r = await online.startRaid(opts.kind, opts.raidId, opts.missionId);
+        } catch (e) {
+          this.ui.toast((e as Error).message, 'bad');
+          sfx('error');
+          // 426: the server runs newer raid rules than this copy of the game
+          if (e instanceof ApiError && e.status === 426) this.ui.showUpdateBar('update');
+          if (replacing && this.scene === replacing) this.endRaid();
+          return;
+        } finally { dismissLoading?.(); }
+        setup = r.setup;
+        const raidId = r.raidId;
+        this.raidId = raidId;
+        // the scouting cost is charged by the server; mirror it locally until the next sync
+        if (opts.kind === 'random') spend(this.state, 'tuition', SCOUT_COST_PER_DMC * dmcLevel(this.state));
+        settle = async (engine) => {
+          const res = await online.finishRaid(raidId, engine.inputs);
+          this.raidId = null;
+          adoptState(this.state, res.state);
+          this.pendingNotes.push(...res.notes);
+          this.pendingDefenses.push(...res.defenses);
+          return res.outcome;
+        };
+      } else {
+        if (opts.kind === 'revenge') return; // nobody raids you offline
+        const scoutCost = opts.kind === 'random' ? SCOUT_COST_PER_DMC * dmcLevel(this.state) : 0;
+        if (scoutCost > 0 && !spend(this.state, 'tuition', scoutCost)) {
+          if (replacing) { this.endRaid(); this.ui.toast('Not enough Tuition to scout another base.', 'bad'); }
+          return;
+        }
+        // scoutCost is stored with the raid so it can be refunded if a game update calls it off
+        if (opts.kind === 'daily') setup = dailySetup(this.state);
+        else if (opts.kind === 'campaign') {
+          try { setup=localSetup(this.state,'campaign',Math.random,opts.missionId??1); }
+          catch(e) { this.ui.toast((e as Error).message,'bad');return; }
+        }
+        else setup = scoutCost > 0 ? { ...localSetup(this.state, opts.kind), scoutCost } : localSetup(this.state, opts.kind);
+        savePendingRaid({ setup, inputs: [] });
+        settle = async (engine) => {
+          savePendingRaid(null); // settled here, not on next launch
+          const out = applyRaidOutcome(this.state, setup, engine.result());
+          this.save();
+          return out;
+        };
       }
-      setup = r.setup;
-      const raidId = r.raidId;
-      this.raidId = raidId;
-      // the scouting cost is charged by the server; mirror it locally until the next sync
-      if (opts.kind === 'random') spend(this.state, 'tuition', SCOUT_COST_PER_DMC * dmcLevel(this.state));
-      settle = async (engine) => {
-        const res = await online.finishRaid(raidId, engine.inputs);
-        this.raidId = null;
-        adoptState(this.state, res.state);
-        this.pendingNotes.push(...res.notes);
-        this.pendingDefenses.push(...res.defenses);
-        return res.outcome;
-      };
-    } else {
-      if (opts.kind === 'revenge') return; // nobody raids you offline
-      const scoutCost = opts.kind === 'random' ? SCOUT_COST_PER_DMC * dmcLevel(this.state) : 0;
-      if (scoutCost > 0 && !spend(this.state, 'tuition', scoutCost)) return;
-      // scoutCost is stored with the raid so it can be refunded if a game update calls it off
-      if (opts.kind === 'daily') setup = dailySetup(this.state);
-      else if (opts.kind === 'campaign') {
-        try { setup=localSetup(this.state,'campaign',Math.random,opts.missionId??1); }
-        catch(e) { this.ui.toast((e as Error).message,'bad');return; }
-      }
-      else setup = scoutCost > 0 ? { ...localSetup(this.state, opts.kind), scoutCost } : localSetup(this.state, opts.kind);
-      savePendingRaid({ setup, inputs: [] });
-      settle = async (engine) => {
-        savePendingRaid(null); // settled here, not on next launch
-        const out = applyRaidOutcome(this.state, setup, engine.result());
-        this.save();
-        return out;
-      };
-    }
-    if (this.scene !== this.village) return; // something else started while we waited
-    this.ui.closeModal();
-    this.scene.exit();
-    this.ui.showVillage(false);
-    this.raid = new RaidScene(this, setup, settle);
-    this.raid.cam.width = window.innerWidth;
-    this.raid.cam.height = window.innerHeight;
-    this.scene = this.raid;
-    this.raid.enter();
+      if (this.scene !== (replacing ?? this.village)) return; // something else started while we waited
+      this.ui.closeModal();
+      this.scene.exit();
+      this.ui.showVillage(false);
+      this.raid = new RaidScene(this, setup, settle);
+      this.raid.cam.width = window.innerWidth;
+      this.raid.cam.height = window.innerHeight;
+      this.scene = this.raid;
+      this.raid.enter();
+    } finally { this.startingRaid = false; }
   }
 
   /** Open the layout editor on a slot (0-2). */

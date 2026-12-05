@@ -103,6 +103,20 @@ export class RaidScene implements Scene {
   /** The Daily Challenge this raid is for, if any (set on enter). */
   private challenge: DailyChallenge | null = null;
   private starsShown = 0;
+  private notices: (() => void)[] = [];
+  private noticeTimers: ReturnType<typeof setTimeout>[] = [];
+
+  private toast(...args: Parameters<Game['ui']['toast']>): void {
+    this.notices.push(this.game.ui.toast(...args));
+  }
+
+  private banner(...args: Parameters<Game['ui']['banner']>): void {
+    this.notices.push(this.game.ui.banner(...args));
+  }
+
+  private laterNotice(show: () => void, delay: number): void {
+    this.noticeTimers.push(setTimeout(show, delay));
+  }
   /** Replay playback state. */
   private ri = 0;
   private paused = false;
@@ -161,21 +175,25 @@ export class RaidScene implements Scene {
     this.challenge = challengeOf(this.setup);
     this.game.ui.root.appendChild(this.hud);
     this.buildHud();
-    this.game.ui.banner(this.replay ? `🎬 Replay: ${esc(this.base.name)}` : esc(this.base.name), '#ffe066');
+    this.banner(this.replay ? `🎬 Replay: ${esc(this.base.name)}` : esc(this.base.name), '#ffe066');
     const c = this.challenge;
-    if (this.kind === 'elephant') setTimeout(() => this.game.ui.toast(`🐘 ${EVENT_INFO.elephantrun.desc}`, 'event'), 600);
+    if (this.kind === 'elephant') this.laterNotice(() => this.toast(`🐘 ${EVENT_INFO.elephantrun.desc}`, 'event'), 600);
     else if (c && !this.replay) {
       const o = OBJECTIVES[c.objectiveId];
-      setTimeout(() => this.game.ui.toast(`🎯 ${o.name}: ${o.desc} This army is lent; yours is not used.`, 'event'), 600);
+      this.laterNotice(() => this.toast(`🎯 ${o.name}: ${o.desc} This army is lent; yours is not used.`, 'event'), 600);
     } else if (this.base.archetype && !this.setup.defender && !this.replay) {
       const info = LAYOUT_INFO[this.base.archetype];
-      setTimeout(() => this.game.ui.toast(`🗺️ ${info.name}: ${info.hint}`, 'info', 4500), 600);
+      this.laterNotice(() => this.toast(`🗺️ ${info.name}: ${info.hint}`, 'info', 4500), 600);
     }
-    if (this.sim.opts.ringBySpring) setTimeout(() => this.game.ui.toast('💍 Ring by Spring: troops that pair up get +20% damage & speed!', 'event'), 1200);
+    if (this.sim.opts.ringBySpring) this.laterNotice(() => this.toast('💍 Ring by Spring: troops that pair up get +20% damage & speed!', 'event'), 1200);
     sfx('whistle');
   }
 
   exit(): void {
+    for (const timer of this.noticeTimers) clearTimeout(timer);
+    this.noticeTimers = [];
+    for (const dismiss of this.notices) dismiss();
+    this.notices = [];
     this.hud.remove();
   }
 
@@ -268,7 +286,7 @@ export class RaidScene implements Scene {
     if (!this.canNextBase()) return;
     const fee = SCOUT_COST_PER_DMC * dmcLevel(this.game.state);
     if (!canAfford(this.game.state, 'tuition', fee)) {
-      this.game.ui.toast('Not enough Tuition to scout another base.', 'bad');
+      this.toast('Not enough Tuition to scout another base.', 'bad');
       sfx('error');
       return;
     }
@@ -290,8 +308,7 @@ export class RaidScene implements Scene {
       this.game.ui.toast(`Could not skip this base: ${esc((err as Error).message)}. Please try again.`, 'bad');
       return;
     }
-    this.game.endRaid();
-    await this.game.startRaid({ kind: 'random' });
+    await this.game.startRaid({ kind: 'random' }, this);
   }
 
   /** Replay controls: pause/play and playback speed. */
@@ -466,7 +483,7 @@ export class RaidScene implements Scene {
       if (!this.engine.apply({ t: 0, k: 'hero', type: c.type, x, y })) return false;
       const p = toWorld(x, y);
       this.particles.burst(p.x, p.y, 2, 16, { kind: 'spark', color: C.gold, size: 5, speed: 90, max: 0.7, vz: 120, gravity: 200 });
-      this.game.ui.toast(`${HEROES[c.type].name} has entered the raid! ${tapWord(true)} the card again for ${HEROES[c.type].ability.name}.`, 'good');
+      this.toast(`${HEROES[c.type].name} has entered the raid! ${tapWord(true)} the card again for ${HEROES[c.type].ability.name}.`, 'good');
       sfx('chime');
       this.renderCards();
       return true;
@@ -744,7 +761,7 @@ export class RaidScene implements Scene {
           // GO Team members whose trip is over just head home: no gravestone
           if (ev.u.side === 'atk' && !(ev.u.expireAt > 0 && this.sim.time >= ev.u.expireAt)) this.graves.push({ x: ev.u.x, y: ev.u.y, t: 0 });
           if (ev.u.hero) {
-            this.game.ui.toast(`${HEROES[ev.u.hero].name} has been knocked out!${this.replay ? '' : " (They'll recover back home.)"}`, 'bad');
+            this.toast(`${HEROES[ev.u.hero].name} has been knocked out!${this.replay ? '' : " (They'll recover back home.)"}`, 'bad');
             this.renderCards();
           }
           sfx('pop');
@@ -837,7 +854,7 @@ export class RaidScene implements Scene {
           break;
         }
         case 'star':
-          this.game.ui.banner(`★ ${ev.why}`, '#ffe066');
+          this.banner(`★ ${ev.why}`, '#ffe066');
           sfx('star');
           break;
         case 'fans': {
@@ -852,12 +869,12 @@ export class RaidScene implements Scene {
           break;
         }
         case 'senioritis':
-          this.game.ui.banner('🎓 Graduation is in sight! Seniors go all out!', '#ffe066');
+          this.banner('🎓 Graduation is in sight! Seniors go all out!', '#ffe066');
           sfx('whistle');
           break;
         case 'wind':
           if (ev.on) {
-            this.game.ui.banner(`🌬️ ${pick(WIND_LINES)}`, '#cfe9ff');
+            this.banner(`🌬️ ${pick(WIND_LINES)}`, '#cfe9ff');
             sfx('wind');
             this.cam.shake(4, 0.5);
           }
@@ -949,22 +966,22 @@ export class RaidScene implements Scene {
           if (ev.kind === 'snowday') {
             for (let i = 0; i < 40; i++)
               P2.add({ kind: 'snow', x: p.x + (Math.random() - 0.5) * ev.r * 90, y: p.y + (Math.random() - 0.5) * ev.r * 45, z: 80 + Math.random() * 60, vz: -40, max: 2.5, size: 2.5, color: '#fff' });
-            this.game.ui.banner('❄️ SNOW DAY! Classes (and defenses) cancelled!', '#cfefff');
+            this.banner('❄️ SNOW DAY! Classes (and defenses) cancelled!', '#cfefff');
           }
-          if (ev.kind === 'allnighter') this.game.ui.banner('⚡ ALL-NIGHTER!', '#ff9fd0');
-          if (ev.kind === 'announcement') this.game.ui.banner('📣 "Just a few quick announcements…"', '#ffe58a');
-          if (ev.kind === 'syllabus') this.game.ui.banner('📄 SYLLABUS WEEK! Nothing is due yet.', '#b8f5c8');
+          if (ev.kind === 'allnighter') this.banner('⚡ ALL-NIGHTER!', '#ff9fd0');
+          if (ev.kind === 'announcement') this.banner('📣 "Just a few quick announcements…"', '#ffe58a');
+          if (ev.kind === 'syllabus') this.banner('📄 SYLLABUS WEEK! Nothing is due yet.', '#b8f5c8');
           sfx('spell');
           break;
         }
         case 'ability': {
           const p = toWorld(ev.u.x, ev.u.y);
           if (ev.kind === 'quiz') {
-            this.game.ui.banner('📝 POP QUIZ! Pencils down, defenses!', '#ffffff');
+            this.banner('📝 POP QUIZ! Pencils down, defenses!', '#ffffff');
             P2.burst(p.x, p.y, 30, 30, { kind: 'confetti', color: '#fff', size: 8, speed: 220, max: 1.2, gravity: 150, vz: 120 });
             sfx('stun');
           } else {
-            this.game.ui.banner('🎓 CONVOCATION! Everybody rise!', C.gold);
+            this.banner('🎓 CONVOCATION! Everybody rise!', C.gold);
             P2.burst(p.x, p.y, 30, 40, { kind: 'confetti', color: C.gold, size: 8, speed: 260, max: 1.4, gravity: 150, vz: 160 });
             P2.burst(p.x, p.y, 30, 30, { kind: 'confetti', color: C.roofBlue, size: 8, speed: 260, max: 1.4, gravity: 150, vz: 160 });
             sfx('win');
@@ -997,7 +1014,7 @@ export class RaidScene implements Scene {
     if (ran < 30) return; // under a second: nobody will notice
     this.renderCards();
     const pct = Math.floor((this.sim.destruction - before) * 100);
-    this.game.ui.toast(this.engine.ended ? 'The raid finished while you were away.' : `The raid carried on while you were away${pct > 0 ? ` (+${pct}% destruction)` : ''}.`, 'info', 3000);
+    this.toast(this.engine.ended ? 'The raid finished while you were away.' : `The raid carried on while you were away${pct > 0 ? ` (+${pct}% destruction)` : ''}.`, 'info', 3000);
   }
 
   private finish(): void {
