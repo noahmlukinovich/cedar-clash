@@ -1,3 +1,4 @@
+import { isRivalThemeId } from '../render/rivalThemes';
 import { STINGER_TIP_Z } from '../render/buildingSprites';
 import { BUILDINGS } from '../config/buildings';
 import { GRID, SCOUT_COST_PER_DMC } from '../config/balance';
@@ -1179,6 +1180,7 @@ export class RaidScene implements Scene {
         fn: () => {
           drawBuildingAt(ctx, {
             type: b.type,
+            campusTheme: isRivalThemeId(this.base.campusId) ? this.base.campusId : undefined,
             level: b.level,
             x: b.x,
             y: b.y,

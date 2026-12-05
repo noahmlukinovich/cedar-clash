@@ -103,9 +103,12 @@ export function openDb(path: string) {
     deleteUser: db.prepare('DELETE FROM users WHERE id = ?'),
     leaderboard: db.prepare('SELECT name, trophies, dmc FROM users ORDER BY trophies DESC, id ASC LIMIT 50'),
     candidates: db.prepare(
-      'SELECT id FROM users WHERE id != ? AND shield_until < ? AND locked_until < ? ORDER BY ABS(trophies - ?) ASC LIMIT 12',
+      `SELECT id FROM users u
+       WHERE id != ? AND shield_until < ? AND locked_until < ?
+         AND NOT EXISTS (SELECT 1 FROM raids r WHERE r.attacker = ? AND r.defender = u.id AND r.created > ?)
+       ORDER BY CASE WHEN dmc = ? THEN 0 ELSE 1 END, ABS(trophies - ?) ASC, id ASC`,
     ),
-    recentDefenders: db.prepare('SELECT defender FROM raids WHERE attacker = ? AND defender IS NOT NULL AND created > ?'),
+    latestRaidOf: db.prepare('SELECT setup, result, finished, created FROM raids WHERE attacker = ? ORDER BY rowid DESC LIMIT 1'),
 
     clientSeq: db.prepare('SELECT seq FROM client_seq WHERE user_id = ? AND client = ?'),
     setClientSeq: db.prepare(

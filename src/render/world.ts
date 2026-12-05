@@ -1,3 +1,4 @@
+import type { RivalThemeId } from './rivalThemes';
 import { BUILDINGS } from '../config/buildings';
 import { GRID } from '../config/balance';
 import type { BuildingType } from '../config/types';
@@ -660,6 +661,7 @@ function drawSurroundings(ctx: Ctx, snow: boolean): void {
 // ---------- Buildings ----------
 
 export interface BuildingDrawArgs {
+  campusTheme?: RivalThemeId;
   type: BuildingType;
   level: number;
   x: number;
@@ -687,7 +689,7 @@ export function drawBuildingAt(ctx: Ctx, a: BuildingDrawArgs): void {
   const c = toWorld(a.x + size / 2, a.y + size / 2);
   if (a.selected) drawSelection(ctx, c.x, c.y, size, a.t);
   if (a.ghost) drawFootprint(ctx, a.x, a.y, size, a.ghost === 'ok' ? 'rgba(80,255,120,0.45)' : 'rgba(255,60,60,0.5)');
-  const sp = getBuildingSprite(a.type, a.level, a.variant ?? 0);
+  const sp = getBuildingSprite(a.type, a.level, a.variant ?? 0, a.campusTheme);
   ctx.save();
   ctx.translate(c.x, c.y);
   if (a.alpha !== undefined) ctx.globalAlpha = a.alpha;

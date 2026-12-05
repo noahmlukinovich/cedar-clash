@@ -2495,7 +2495,8 @@ export class UI {
       this.game.startRaid({ kind: 'random' });
     };
     col.appendChild(f);
-    const who = this.game.online ? 'Real players near your trophy count first; otherwise a computer campus matched' : 'Rival campuses are matched';
+    if (this.game.online) col.appendChild(el('div', 'flavor', 'Scouting shows available real campuses at your DMC first, then alternates another real campus with a computer campus. Real opponents can be up to two DMC levels lower than you, with no upper limit. Shields, active raids and recent scouts still apply.'));
+    const who = 'Computer rival campuses are matched';
     col.appendChild(el('div', 'flavor', `${who} to your <b>${s.trophies}</b> trophies (${leagueFor(s.trophies).name}). Win and the next one is tougher and pays more; lose and it eases off.`));
     if (hasEvent(s, 'elephantrun')) {
       const e = el('button', 'btn big purple', '🐘 Elephant Run (event!)');
