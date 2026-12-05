@@ -223,6 +223,59 @@ export function baseFromState(s: GameState, name: string, attackerTrophies: numb
   };
 }
 
+/** Real-player attacks have a lower DMC bound, but intentionally no upper bound. */
+export const playerDmcAllowed = (attackerDmc: number, defenderDmc: number): boolean => defenderDmc >= Math.max(1, attackerDmc - 2);
+
+/** A skip continues this server-owned search; attacking, changing DMC or an hour away restarts it. */
+function scoutingProgress(db: DB, userId: number, dmc: number, now: number): NonNullable<RaidSetup['scouting']> {
+  const initial: NonNullable<RaidSetup['scouting']> = { dmc, phase: 'same', next: 'real' };
+  const last = db.st.latestRaidOf.get(userId) as Pick<RaidRow, 'setup' | 'result' | 'finished' | 'created'> | undefined;
+  if (!last || last.finished === null || now - last.created >= HOUR) return initial;
+  const previous = JSON.parse(last.setup) as RaidSetup;
+  const result = JSON.parse(last.result ?? '{}') as Partial<SettledResult>;
+  const p = previous.scouting;
+  if (!result.outcome?.cancelled || previous.scoutCost === undefined || p?.dmc !== dmc) return initial;
+  if ((p.phase !== 'same' && p.phase !== 'mixed') || (p.next !== 'real' && p.next !== 'computer')) return initial;
+  return { ...p };
+}
+
+/** Find a Rival: exhaust same-DMC players, then real/computer/real/computer. */
+function scout(db: DB, userId: number, s: GameState, now: number, scoutCost: number): { setup: RaidSetup; defenderId: number | null } {
+  const dl = dmcLevel(s), progress = scoutingProgress(db, userId, dl, now);
+  const computer = (): { setup: RaidSetup; defenderId: null } => {
+    progress.next = 'real';
+    return { setup: { ...localSetup(s, 'random', cryptoRand), scoutCost, scouting: progress }, defenderId: null };
+  };
+  if (progress.phase === 'mixed' && progress.next === 'computer') return computer();
+  // Filter repeat scouts before ranking; a prefix of 12 nearby trophies must not
+  // hide same-DMC players or higher-DMC opponents farther down the list.
+  const ids = (db.st.candidates.all(userId, now, now, userId, now - HOUR, dl, s.trophies) as { id: number }[]).map(r => r.id);
+  const loaded = new Map<number, Loaded>();
+  const choose = (same: boolean): Loaded | undefined => {
+    const pool: Loaded[] = [];
+    for (const id of ids) {
+      let def = loaded.get(id);
+      if (!def) { def = load(db, id, now, true); loaded.set(id, def); }
+      // Recheck the actual advanced state: the cached users.dmc can be stale.
+      const tier = dmcLevel(def.state);
+      if (!playerDmcAllowed(dl, tier) || (same && tier !== dl)) continue;
+      pool.push(def);
+      if (pool.length === 5) break;
+    }
+    return pool.length ? pool[randomInt(0, pool.length)] : undefined;
+  };
+  let def = progress.phase === 'same' ? choose(true) : undefined;
+  if (!def) { progress.phase = 'mixed'; def = choose(false); }
+  if (!def) return computer(); // Never fail or offer a forbidden player just to fill a real-player turn.
+  if (progress.phase === 'mixed') progress.next = 'computer';
+  def.row.locked_until = now + RAID_WINDOW_MS;
+  save(db, def, now, false);
+  const local = localSetup(s, 'random', cryptoRand);
+  return { defenderId: def.row.id, setup: { ...local, kind: 'player',
+    base: baseFromState(def.state, def.row.name, s.trophies), scoutCost, scouting: progress,
+    attackerDmc: dl, defender: { name: def.row.name, trophies: def.state.trophies } } };
+}
+
 export function startRaid(db: DB, userId: number, now: number, kind: unknown, revengeOf?: unknown, clientSim?: unknown, missionId: unknown = 1): { raidId: string; setup: RaidSetup } {
   if (kind !== 'campaign' && kind !== 'random' && kind !== 'elephant' && kind !== 'revenge' && kind !== 'daily') throw new GameError('Bad request');
   // Clients from before versioning don't send it; they run version 1.
@@ -249,25 +302,16 @@ export function startRaid(db: DB, userId: number, now: number, kind: unknown, re
       // Free: no scouting cost, and no need to have beaten the campaign (you were attacked, after all).
       defenderId = revengeTarget(db, userId, revengeOf, now);
       const def = load(db, defenderId, now, true);
+      if (!playerDmcAllowed(dmcLevel(s), dmcLevel(def.state))) throw new GameError('Real campuses cannot be more than two DMC levels below yours.', 409);
       def.row.locked_until = now + RAID_WINDOW_MS;
       save(db, def, now, false);
       const local = localSetup(s, 'random', cryptoRand);
-      setup = { ...local, kind: 'player', base: baseFromState(def.state, def.row.name, s.trophies), defender: { name: def.row.name, trophies: def.state.trophies, revenge: true } };
+      setup = { ...local, kind: 'player', base: baseFromState(def.state, def.row.name, s.trophies), attackerDmc: dmcLevel(s), defender: { name: def.row.name, trophies: def.state.trophies, revenge: true } };
     } else {
       if (!s.campaignDone) throw new GameError('Beat Rival State U first!');
       const scoutCost = SCOUT_COST_PER_DMC * dmcLevel(s);
       if (!spend(s, 'tuition', scoutCost)) throw new GameError('Not enough Tuition to scout.');
-      const recent = new Set((db.st.recentDefenders.all(userId, now - HOUR) as { defender: number }[]).map((r) => r.defender));
-      const ids = (db.st.candidates.all(userId, now, now, s.trophies) as { id: number }[]).map((r) => r.id).filter((id) => !recent.has(id));
-      const pick = ids.slice(0, 5);
-      setup = { ...localSetup(s, 'random', cryptoRand), scoutCost };
-      if (pick.length) {
-        defenderId = pick[randomInt(0, pick.length)];
-        const def = load(db, defenderId, now, true);
-        def.row.locked_until = now + RAID_WINDOW_MS;
-        save(db, def, now, false);
-        setup = { ...setup, kind: 'player', base: baseFromState(def.state, def.row.name, s.trophies), defender: { name: def.row.name, trophies: def.state.trophies } };
-      }
+      ({ setup, defenderId } = scout(db, userId, s, now, scoutCost));
     }
     const raidId = randomBytes(16).toString('hex');
     db.st.insertRaid.run(raidId, userId, defenderId, JSON.stringify(setup), now);
@@ -378,9 +422,13 @@ function settle(db: DB, r: RaidRow, inputs: RaidInput[], now: number): RaidOutco
   const setup = JSON.parse(r.setup) as RaidSetup;
   // A raid started under other rules can't be replayed faithfully (the player saw it play out
   // under the old sim), so it's called off as if nothing was deployed and the scouting is refunded.
-  const voided = simVersionOf(setup) !== SIM_VERSION;
-  const result = voided ? emptyResult(setup) : replayRaid(setup, inputs);
   const att = load(db, r.attacker, now);
+  // Also retire old, still-open real raids that violate the new lower-DMC limit.
+  // New setups retain the selection-time tier so an upgrade on a second device
+  // cannot invalidate an otherwise legal ongoing attack.
+  const tooLow = r.defender !== null && !playerDmcAllowed(setup.attackerDmc ?? dmcLevel(att.state), setup.base.dmc);
+  const voided = simVersionOf(setup) !== SIM_VERSION || tooLow;
+  const result = voided ? emptyResult(setup) : replayRaid(setup, inputs);
   const outcome = applyRaidOutcome(att.state, setup, result);
   const settled: SettledResult = { result, outcome, attackerName: att.row.name, ...(voided ? { voided } : {}) };
   if (voided) {

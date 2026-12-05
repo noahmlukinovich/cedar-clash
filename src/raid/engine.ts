@@ -42,6 +42,10 @@ export interface RaidSetup {
   spells: Partial<Record<SpellType, number>>;
   /** Tuition paid to scout this raid (refunded if the raid is voided by a game update). */
   scoutCost?: number;
+  /** Server-owned search progress carried by skipped regular raids (not combat rules). */
+  scouting?: { dmc: number; phase: 'same' | 'mixed'; next: 'real' | 'computer' };
+  /** Attacker's DMC when this real-player opponent was selected. */
+  attackerDmc?: number;
   /** Online raids against a real player. */
   defender?: { name: string; trophies: number; revenge?: boolean };
   /** Daily Challenge raids: which day's challenge, at which DMC level. The army is lent. */

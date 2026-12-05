@@ -12,8 +12,8 @@ export const CHANGELOG: ChangeEntry[] = [
   {
     v: 70,
     date: 'Dec 4, 2026',
-    title: 'More campuses to challenge',
-    items: ['Ten additional enemy campuses can now appear in Find a Rival, each with its own campus-inspired defensive layout and university color theme. Face storage vaults, protected trophy cores, split strongholds and ring defenses. Each school shows its mascot, and building levels and counts follow the matched DMC.'],
+    title: 'New rival campuses and smarter scouting',
+    items: ['Online scouting now shows all available real campuses at your DMC first, then alternates real and computer opponents. Real targets can be no more than two DMC levels below you; higher DMC targets remain available. Protected or recently scouted campuses are skipped.', 'Ten additional enemy campuses can now appear in Find a Rival, each with its own campus-inspired defensive layout and university color theme. Face storage vaults, protected trophy cores, split strongholds and ring defenses. Each school shows its mascot, and building levels and counts follow the matched DMC.'],
   },
   {
     v: 69,
