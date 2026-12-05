@@ -1,5 +1,5 @@
 // Procedural building art, cached per (type, level, variant) into offscreen canvases.
-import { rivalThemeContext, type RivalThemeId } from './rivalThemes';
+import { RIVAL_STATUE_NAMES, rivalThemeContext, type RivalThemeId } from './rivalThemes';
 import { BUILDINGS } from '../config/buildings';
 import { drawFoundersHall } from './foundersHall';
 import type { BuildingType } from '../config/types';
@@ -89,7 +89,7 @@ export function getBuildingSprite(type: BuildingType, level: number, variant = 0
   const ax = w / 2;
   const ay = top + size * 16;
   ctx.translate(ax, ay);
-  drawBuilding(campusTheme ? rivalThemeContext(ctx, campusTheme, type) : ctx, type, level, variant);
+  drawBuilding(campusTheme ? rivalThemeContext(ctx, campusTheme, type) : ctx, type, level, variant, campusTheme);
   s = { canvas, ax: ax * SCALE, ay: ay * SCALE, scale: SCALE };
   sprites.set(key, s);
   return s;
@@ -515,7 +515,7 @@ function levelFlags(ctx: Ctx, level: number, u: number, v: number, z: number): v
 }
 
 /** Applies approved colors at the drawing boundary, never to building stats. */
-export function drawBuilding(ctx: Ctx, type: BuildingType, level: number, variant = 0): void {
+export function drawBuilding(ctx: Ctx, type: BuildingType, level: number, variant = 0, campusTheme?: RivalThemeId): void {
   if (type === 'ratower' && level > 0) {
     // The retained RA preview changes shared helper defaults only for this synchronous draw.
     // Always restore them, including on error, so no other sprite inherits these colors.
@@ -527,17 +527,17 @@ export function drawBuilding(ctx: Ctx, type: BuildingType, level: number, varian
       C.gold=t.trim; C.goldDark=shade(t.trim,-.2); CREAM=t.trim; CREAM_LIGHT=t.trim;
       C.roofBlue=t.roof; C.woodDark=dark?'#454b55':shade(t.body,-.35);
       C.navy=dark?'#272d36':'#1c3d7a'; C.concrete=t.floor;
-      drawBuildingArt(ctx,type,level,variant);
+      drawBuildingArt(ctx,type,level,variant,campusTheme);
     } finally { Object.assign(C,before); CREAM=cream; CREAM_LIGHT=creamLight; }
   } else if (type === 'faculty' && level > 0) {
     // Keep the approved brick/slate Founder's Hall materials at both unlock levels.
-    drawBuildingArt(ctx,type,level,variant);
+    drawBuildingArt(ctx,type,level,variant,campusTheme);
   } else if (type === 'wall' && level === 5) {
     // Keep the gold wall materials; silver is confined to its middle band and cap rim.
-    drawBuildingArt(ctx,type,level,variant);
-  } else drawBuildingArt(buildingThemeContext(ctx,type,level),type,level,variant);
+    drawBuildingArt(ctx,type,level,variant,campusTheme);
+  } else drawBuildingArt(buildingThemeContext(ctx,type,level),type,level,variant,campusTheme);
 }
-function drawBuildingArt(ctx: Ctx, type: BuildingType, level: number, variant = 0): void {
+function drawBuildingArt(ctx: Ctx, type: BuildingType, level: number, variant = 0, campusTheme?: RivalThemeId): void {
   const size = BUILDINGS[type].size;
   if (type !== 'wall' && type !== 'gate' && type !== 'lake' && type !== 'nest' && type !== 'firealarm') groundShadow(ctx, size);
   if (level === 0) {
@@ -591,7 +591,7 @@ function drawBuildingArt(ctx: Ctx, type: BuildingType, level: number, variant = 
     case 'bibleprof':
       return bibleProf(ctx, L);
     case 'stinger':
-      return stinger(ctx, L);
+      return stinger(ctx, L, campusTheme ? RIVAL_STATUE_NAMES[campusTheme] : 'CEDARVILLE');
     case 'catapult':
       return catapult(ctx, L);
     case 'deans':
@@ -2239,7 +2239,7 @@ function catapult(ctx: Ctx, L: number): void {
 export const STINGER_TIP_Z = 92;
 
 /** Chrome campus sculpture, with the existing beam origin and two-tile lot retained. */
-function stinger(ctx: Ctx, L: number): void {
+function stinger(ctx: Ctx, L: number, word = 'CEDARVILLE'): void {
   pad(ctx, 2, C.stone);
   // dark granite plinth with a polished cap
   const s = 0.42;
@@ -2268,7 +2268,7 @@ function stinger(ctx: Ctx, L: number): void {
   ctx.moveTo(8, -37);
   ctx.lineTo(20, -46);
   ctx.stroke();
-  // arched black CEDARVILLE sign
+  // arched black campus sign
   ctx.beginPath();
   ctx.moveTo(-44, -44);
   ctx.quadraticCurveTo(0, -52, 44, -44);
@@ -2281,11 +2281,10 @@ function stinger(ctx: Ctx, L: number): void {
   ctx.strokeStyle = L >= 2 ? C.gold : '#dfe6ec';
   ctx.stroke();
   ctx.fillStyle = '#fff';
-  ctx.font = '900 11px "Trebuchet MS", system-ui, sans-serif';
+  ctx.font = `900 ${Math.min(11, 120 / word.length)}px "Trebuchet MS", system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const word = 'CEDARVILLE';
-  // A single word keeps natural letter spacing and fits inside the dark banner.
+  // Scale longer campus names to fit the existing sign without changing its shape.
   ctx.fillText(word, 0, -54.5, 79);
 
   // chrome yellow jacket perched on the sign, facing the viewer, stinger raised

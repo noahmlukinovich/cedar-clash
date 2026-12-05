@@ -13,6 +13,12 @@ export const RIVAL_THEMES = {
   liberty: {name:'Red · navy · white · gray · light blue',body:'#a52b3e',roof:'#12315b',trim:'#f6f8fc',accent:'#bc263c',floor:'#a4afbd',detail:'#80afd5'},
 } as const;
 export type RivalThemeId = keyof typeof RIVAL_THEMES;
+// Short campus names keep the sculpture's existing sign readable at game scale.
+export const RIVAL_STATUE_NAMES: Record<RivalThemeId, string> = {
+  'central-state': 'CENTRAL STATE', 'mount-vernon': 'MOUNT VERNON', malone: 'MALONE',
+  'ohio-northern': 'OHIO NORTHERN', findlay: 'FINDLAY', ashland: 'ASHLAND',
+  'indiana-wesleyan': 'INDIANA WESLEYAN', hillsdale: 'HILLSDALE', taylor: 'TAYLOR', liberty: 'LIBERTY',
+};
 export function isRivalThemeId(id: unknown): id is RivalThemeId {
   return typeof id === 'string' && Object.prototype.hasOwnProperty.call(RIVAL_THEMES, id);
 }

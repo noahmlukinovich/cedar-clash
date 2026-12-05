@@ -114,3 +114,73 @@ test('Next Base is absent from campaign, daily challenges, revenge and replays',
     await expect(page.locator('.raid-next')).toHaveCount(0);
   }
 });
+
+
+test('online Next Base keeps the scout visible and clears old banners, delayed tips and loading notices', async ({ page }) => {
+  await scout(page);
+  await page.evaluate(async () => {
+    const g=(window as any).game;
+    const { localSetup }=await import(String('/src/raid/outcome.ts'));
+    const { replayRaid }=await import(String('/src/raid/engine.ts'));
+    const { applyRaidOutcome }=await import(String('/src/raid/outcome.ts'));
+    const setups=new Map();
+    (window as any).searchCalls=0;
+    (window as any).homeEntries=0;
+    const enter=g.village.enter.bind(g.village);
+    g.village.enter=()=>{(window as any).homeEntries++;enter();};
+    g.online={tick:()=>{},pushInputs:()=>{},flush:async()=>{},
+      startRaid:()=>new Promise(resolve=>{
+        (window as any).searchCalls++;
+        (window as any).resolveScout=()=>{
+          const setup=localSetup(g.state,'random');
+          setup.base.name=`Scout ${(window as any).searchCalls}`;
+          const raidId=String((window as any).searchCalls);setups.set(raidId,setup);resolve({raidId,setup});
+        };
+      }),
+      finishRaid:async(id:string,inputs:any[])=>{
+        const setup=setups.get(id),outcome=applyRaidOutcome(g.state,setup,replayRaid(setup,inputs));
+        return {state:structuredClone(g.state),outcome,notes:[],defenses:[]};
+      }
+    };
+  });
+  for(let i=1;i<=4;i++){
+    await page.evaluate(()=>{(window as any).previousRaid=(window as any).game.raid;});
+    await page.locator('.raid-next').dispatchEvent('click');
+    await expect.poll(()=>page.evaluate(()=>(window as any).searchCalls)).toBe(i);
+    // Simulate a slow response: the previous raid remains the active scene throughout.
+    await page.waitForTimeout(i===1?750:80);
+    expect(await page.evaluate(()=>{const g=(window as any).game;return g.scene===g.raid&&g.raid===(window as any).previousRaid;})).toBe(true);
+    await expect(page.locator('.raid-next')).toBeDisabled();
+    await page.locator('.raid-next').dispatchEvent('click');
+    expect(await page.evaluate(()=>(window as any).searchCalls)).toBe(i);
+    await page.evaluate(()=>(window as any).resolveScout());
+    await expect(page.locator('.banner')).toHaveCount(1);
+    await expect(page.locator('.banner')).toHaveText(`Scout ${i}`);
+    await expect(page.locator('.raid-next')).toBeEnabled();
+    await expect(page.getByText('Looking for a rival campus…',{exact:true})).toHaveCount(0);
+  }
+  // Tips from discarded scenes must never fire into this scout.
+  await page.waitForTimeout(800);
+  expect(await page.locator('.toast').count()).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(()=>(window as any).homeEntries)).toBe(0);
+  await page.evaluate(()=>{const g=(window as any).game;g.online=null;g.endRaid();});
+  await expect(page.locator('.banner')).toHaveCount(0);
+  await page.waitForTimeout(700);
+  await expect(page.locator('.toast')).toHaveCount(0);
+});
+
+
+test('a failed next-opponent request leaves the cancelled scout and allows another search', async ({ page }) => {
+  await scout(page);
+  await page.evaluate(()=>{
+    const g=(window as any).game;
+    g.online={tick:()=>{},pushInputs:()=>{},flush:async()=>{},startRaid:async()=>{throw new Error('Search unavailable');}};
+  });
+  await page.locator('.raid-next').click();
+  await expect(page.locator('.raid-next')).toHaveCount(0);
+  await expect(page.getByText('Search unavailable',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>{const g=(window as any).game;return g.scene===g.village&&g.raid===null&&!g.startingRaid;})).toBe(true);
+  await expect(page.locator('.banner')).toHaveCount(0);
+  await page.evaluate(async()=>{const g=(window as any).game;g.online=null;await g.startRaid({kind:'random'});});
+  await expect(page.locator('.raid-next')).toBeEnabled();
+});
