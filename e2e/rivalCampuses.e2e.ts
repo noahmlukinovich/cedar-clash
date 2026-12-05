@@ -49,3 +49,33 @@ test('all ten sprite palettes are distinct and do not alter cached home sprites 
   });
   expect(result).toEqual({distinct:10,noHome:true,homeUnchanged:true,paletteUnchanged:true,waterUnchanged:true});
 });
+
+
+test('all ten rival Stinger signs use their campus names at every level and leave home unchanged',async({page})=>{
+  await freshGame(page);
+  const result=await page.evaluate(async()=>{
+    const {RIVAL_STATUE_NAMES}=await import(String('/src/render/rivalThemes.ts'));
+    const {getBuildingSprite}=await import(String('/src/render/buildingSprites.ts'));
+    const raw=CanvasRenderingContext2D.prototype.fillText;
+    const words:string[]=[];
+    CanvasRenderingContext2D.prototype.fillText=function(this:CanvasRenderingContext2D,text:string,...args:any[]){
+      words.push(text);return (raw as any).call(this,text,...args);
+    } as any;
+    try {
+      const seen:Record<string,string[][]>={};
+      for(const id of Object.keys(RIVAL_STATUE_NAMES)){
+        seen[id]=[];
+        for(let level=1;level<=5;level++){
+          words.length=0;getBuildingSprite('stinger',level,0,id);seen[id].push([...words]);
+        }
+      }
+      words.length=0;const home=getBuildingSprite('stinger',5).canvas.toDataURL();const homeWords=[...words];
+      getBuildingSprite('stinger',5,0,'liberty');
+      return{seen,homeWords,homeUnchanged:home===getBuildingSprite('stinger',5).canvas.toDataURL(),names:RIVAL_STATUE_NAMES};
+    }finally{CanvasRenderingContext2D.prototype.fillText=raw;}
+  });
+  for(const [id,levels] of Object.entries(result.seen))for(const words of levels){
+    expect(words).toContain(result.names[id]);expect(words).not.toContain('CEDARVILLE');
+  }
+  expect(result.homeWords).toContain('CEDARVILLE');expect(result.homeUnchanged).toBe(true);
+});
