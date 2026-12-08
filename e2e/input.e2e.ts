@@ -280,8 +280,15 @@ test.describe('touch', () => {
     const p=await deployPoint(page);
     const before=await page.evaluate(()=>{const r=(window as any).game.raid;r.setup.army.freshman=20;r.engine.troops.freshman=20;return r.engine.troops.freshman;});
     const f=await Fingers.on(page);
-    // Distinct touch ids may share the same legal deployment location.
-    const pts=[0,1,2,3].map(id=>({id,x:p.x+id*.25,y:p.y}));
+    const pts=await page.evaluate((first)=>{
+      const r=(window as any).game.raid,c=document.getElementById('game');
+      const pts=[{id:0,x:first.x,y:first.y}];
+      for(let y=80;y<innerHeight-60;y+=16)for(let x=16;x<innerWidth-16;x+=16){
+        if(document.elementFromPoint(x,y)!==c||r.touchTroopAt(x,y)!=='freshman'||pts.some(p=>Math.hypot(p.x-x,p.y-y)<24))continue;
+        pts.push({id:pts.length,x,y});if(pts.length===4)return pts;
+      }
+      throw new Error('No four legal touch locations');
+    },p);
     await f.points('touchStart',pts);
     await page.waitForTimeout(100);
     expect(await units(page)).toBe(4);
@@ -305,6 +312,7 @@ test.describe('touch', () => {
     });
     expect(result.left).toBe(0);expect(result.inputs.length).toBe(before);
     expect(result.inputs.every((i:any)=>i.type==='freshman')).toBe(true);
+    expect(new Set(result.inputs.slice(0,4).map((i:any)=>`${i.x},${i.y}`)).size).toBe(4);
     expect(result.actual).toEqual(result.replayed);
   });
 
