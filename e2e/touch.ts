@@ -29,6 +29,11 @@ export class Fingers {
     await this.send('touchStart', [{ x, y }]);
   }
 
+  /** Keep stable ids when adding or removing individual fingers. */
+  async points(type: 'touchStart' | 'touchMove' | 'touchEnd', pts: { id: number; x: number; y: number }[]): Promise<void> {
+    await this.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(p => ({ ...p, radiusX: 4, radiusY: 4, force: 1 })) });
+  }
+
   async release(): Promise<void> {
     await this.send('touchEnd', []);
   }

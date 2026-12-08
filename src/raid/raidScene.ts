@@ -3,7 +3,7 @@ import { STINGER_TIP_Z } from '../render/buildingSprites';
 import { BUILDINGS } from '../config/buildings';
 import { GRID, SCOUT_COST_PER_DMC } from '../config/balance';
 import { canAfford, dmcLevel } from '../game/economy';
-import { DAILY_DONE_LINES, DIFFICULTY_LABELS, EVENT_INFO, LAYOUT_INFO, LOSE_LINES, WIN_LINES, WIND_LINES } from '../config/humor';
+import { DAILY_DONE_LINES, EVENT_INFO, LOSE_LINES, WIN_LINES, WIND_LINES } from '../config/humor';
 import { HEROES, TROOPS, TROOP_ORDER } from '../config/troops';
 import { SPELLS, SPELL_ORDER } from '../config/spells';
 import type { HeroType, SpellType, TroopType } from '../config/types';
@@ -103,6 +103,7 @@ export class RaidScene implements Scene {
   /** The Daily Challenge this raid is for, if any (set on enter). */
   private challenge: DailyChallenge | null = null;
   private starsShown = 0;
+  private touchDeployments = new Map<number, { x: number; y: number; troop: string; timer: number }>();
   private notices: (() => void)[] = [];
   private noticeTimers: ReturnType<typeof setTimeout>[] = [];
 
@@ -181,15 +182,13 @@ export class RaidScene implements Scene {
     else if (c && !this.replay) {
       const o = OBJECTIVES[c.objectiveId];
       this.laterNotice(() => this.toast(`🎯 ${o.name}: ${o.desc} This army is lent; yours is not used.`, 'event'), 600);
-    } else if (this.base.archetype && !this.setup.defender && !this.replay) {
-      const info = LAYOUT_INFO[this.base.archetype];
-      this.laterNotice(() => this.toast(`🗺️ ${info.name}: ${info.hint}`, 'info', 4500), 600);
     }
     if (this.sim.opts.ringBySpring) this.laterNotice(() => this.toast('💍 Ring by Spring: troops that pair up get +20% damage & speed!', 'event'), 1200);
     sfx('whistle');
   }
 
   exit(): void {
+    this.touchDeployments.clear();
     for (const timer of this.noticeTimers) clearTimeout(timer);
     this.noticeTimers = [];
     for (const dismiss of this.notices) dismiss();
@@ -198,15 +197,9 @@ export class RaidScene implements Scene {
   }
 
   // ---------- HUD ----------
-  /** "DMC 3 · Gated Community · Even Match", then the tagline, the defender's trophies, or the replay label. */
+  /** Keep the level and the campus joke; omit layout/difficulty and extra matchup labels. */
   private tagLine(): string {
-    const { base, setup, replay } = this;
-    if (replay) return `DMC ${base.dmc} · 🎬 Replay of ${esc(replay.attacker)}'s raid`;
-    if (setup.defender) return `DMC ${base.dmc} · 🏆 ${setup.defender.trophies} · ${setup.defender.revenge ? '⚔️ Revenge!' : 'a real campus!'}`;
-    const parts = [`DMC ${base.dmc}`];
-    if (base.archetype && setup.kind !== 'daily') parts.push(LAYOUT_INFO[base.archetype].name);
-    if (base.difficulty !== undefined) parts.push(DIFFICULTY_LABELS[base.difficulty]);
-    return `${parts.join(' · ')}<br>${esc(base.tagline)}`;
+    return `DMC ${this.base.dmc}<br>${esc(this.base.tagline)}`;
   }
 
   /** What is at stake: the trophies for a ranked raid, or the objective for a Daily Challenge. */
@@ -253,7 +246,7 @@ export class RaidScene implements Scene {
     }
     if (this.replay) h.appendChild(this.buildReplayBar());
     else {
-      const hint = el('div', 'hint stroke raid-hint', `Pick a card, then ${tapWord()} (or hold) on open grass outside the white zone to deploy.`);
+      const hint = el('div', 'hint stroke raid-hint', `Pick a card, then ${tapWord()} (or hold) on open grass outside the white zone to deploy. Use multiple fingers for troops; move two fingers to pan or zoom.`);
       h.appendChild(hint);
       setTimeout(() => hint.remove(), 6000);
     }
@@ -519,6 +512,23 @@ export class RaidScene implements Scene {
   }
 
   // ---------- Input ----------
+  touchTroopAt(x: number, y: number): string | null {
+    const card = this.cards[this.sel];
+    return !this.replay && card?.kind === 'troop' && this.deployOkAt(x, y) ? card.type : null;
+  }
+
+  onTouchDeployDown(id: number, x: number, y: number, troop: string): void {
+    if (this.touchTroopAt(x, y) !== troop || !this.deployAt(x, y)) return;
+    this.touchDeployments.set(id, { x, y, troop, timer: .25 });
+  }
+
+  onTouchDeployMove(id: number, x: number, y: number): void {
+    const finger = this.touchDeployments.get(id);
+    if (finger) { finger.x = x; finger.y = y; }
+  }
+
+  onTouchDeployUp(id: number): void { this.touchDeployments.delete(id); }
+
   onMouseDown(x: number, y: number, button: number): void {
     this.last = { x, y };
     if (this.ended) return;
@@ -548,6 +558,7 @@ export class RaidScene implements Scene {
   }
 
   onPointerCancel(): void {
+    this.touchDeployments.clear();
     this.down = null;
   }
 
@@ -597,6 +608,15 @@ export class RaidScene implements Scene {
           }
         }
       } else {
+        // Each finger has its own delay and position; never spill into another card.
+        for (const [id, finger] of this.touchDeployments) {
+          const card = this.cards[this.sel];
+          if (card?.kind !== 'troop' || card.type !== finger.troop || this.count(card) <= 0) {
+            this.touchDeployments.delete(id); continue;
+          }
+          finger.timer -= dt;
+          if (finger.timer <= 0) { finger.timer = .09; this.deployAt(finger.x, finger.y); }
+        }
         // hold-to-deploy
         if (this.down && this.down.deploying && this.down.button === 0) {
           this.deployTimer -= dt;
@@ -1002,6 +1022,7 @@ export class RaidScene implements Scene {
    */
   catchUp(seconds: number): void {
     if (this.replay || this.ended || this.engine.ended || seconds <= 0) return;
+    this.touchDeployments.clear();
     this.down = null; // a finger that was down when the app was hidden is gone
     const before = this.sim.destruction;
     const n = Math.floor(seconds / TICK);
@@ -1501,10 +1522,14 @@ export class RaidScene implements Scene {
 
   /** Touch: a ring around the finger, green where troops can land and red where they can't. */
   private drawTouchMarker(ctx: CanvasRenderingContext2D): void {
+    if (!touchMode || this.replay || this.ended) return;
+    for (const finger of this.touchDeployments.values()) this.drawFingerMarker(ctx, finger.x, finger.y);
     const d = this.down;
-    if (!touchMode || !d || d.button !== 0 || this.replay || this.ended) return;
-    if (d.dragged && !d.deploying) return; // panning, not deploying
-    const { x, y } = this.last;
+    if (!d || d.button !== 0 || (d.dragged && !d.deploying)) return;
+    this.drawFingerMarker(ctx, this.last.x, this.last.y);
+  }
+
+  private drawFingerMarker(ctx: CanvasRenderingContext2D, x: number, y: number): void {
     const ok = this.deployOkAt(x, y);
     const r = 40 + Math.sin(this.time * 10) * 3;
     ctx.save();

@@ -63,6 +63,8 @@ test('Next Base repeatedly skips without spending the army or trophies, charging
   await page.mouse.click(p.x, p.y);
   await expect.poll(() => page.evaluate(() => (window as any).game.raid.engine.deployedAny)).toBe(true);
   await expect(page.locator('.raid-next')).toBeHidden();
+  await expect(page.locator('.raid-timer .t')).toBeVisible();
+  await expect(page.locator('.toast')).toHaveCount(0);
   // A stale queued button click cannot skip after deploying.
   await page.locator('.raid-next').dispatchEvent('click');
   expect(await page.evaluate(() => (window as any).game.raid.engine.deployedAny)).toBe(true);
@@ -159,9 +161,13 @@ test('online Next Base keeps the scout visible and clears old banners, delayed t
     await expect(page.locator('.raid-next')).toBeEnabled();
     await expect(page.getByText('Looking for a rival campus…',{exact:true})).toHaveCount(0);
   }
-  // Tips from discarded scenes must never fire into this scout.
+  // Layout tips are omitted entirely, including after their old delay.
   await page.waitForTimeout(800);
-  expect(await page.locator('.toast').count()).toBeLessThanOrEqual(1);
+  await expect(page.locator('.toast')).toHaveCount(0);
+  await expect(page.locator('.raid-timer .t')).toBeVisible();
+  const opponent = await page.evaluate(() => {const b=(window as any).game.raid.base;return {dmc:b.dmc,quote:b.tagline};});
+  const tag = await page.locator('.raid-top .tag').innerText();
+  expect(tag.split('\n')).toEqual([`DMC ${opponent.dmc}`,opponent.quote]);
   expect(await page.evaluate(()=>(window as any).homeEntries)).toBe(0);
   await page.evaluate(()=>{const g=(window as any).game;g.online=null;g.endRaid();});
   await expect(page.locator('.banner')).toHaveCount(0);

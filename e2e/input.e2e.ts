@@ -275,6 +275,47 @@ test.describe('touch', () => {
     expect(await units(page)).toBeGreaterThan(3);
   });
 
+  test('raid: four fingers deploy independently, release independently, and respect troop reserves', async ({ page }) => {
+    await startRaid(page);
+    const p=await deployPoint(page);
+    const before=await page.evaluate(()=>{const r=(window as any).game.raid;r.setup.army.freshman=20;r.engine.troops.freshman=20;r.setup.army.athlete=2;r.engine.troops.athlete=2;r.buildCards();r.renderCards();return r.engine.troops.freshman;});
+    const f=await Fingers.on(page);
+    const pts=await page.evaluate((first)=>{
+      const r=(window as any).game.raid,c=document.getElementById('game');
+      const pts=[{id:0,x:first.x,y:first.y}];
+      for(let y=80;y<innerHeight-60;y+=16)for(let x=16;x<innerWidth-16;x+=16){
+        if(document.elementFromPoint(x,y)!==c||r.touchTroopAt(x,y)!=='freshman'||pts.some(p=>Math.hypot(p.x-x,p.y-y)<24))continue;
+        pts.push({id:pts.length,x,y});if(pts.length===4)return pts;
+      }
+      throw new Error('No four legal touch locations');
+    },p);
+    await f.points('touchStart',pts);
+    await page.waitForTimeout(100);
+    expect(await units(page)).toBe(4);
+    await f.points('touchEnd',pts.slice(2));
+    const used=await page.evaluate(()=>(window as any).game.raid.engine.inputs.filter((i:any)=>i.k==='troop').length);
+    await page.waitForTimeout(400);
+    const usedLater=await page.evaluate(()=>(window as any).game.raid.engine.inputs.filter((i:any)=>i.k==='troop').length);
+    expect(usedLater).toBeGreaterThan(used);
+    expect(await page.evaluate(()=>(window as any).game.raid.touchDeployments.size)).toBe(2);
+    await f.release();
+    const stopped=await page.evaluate(()=>(window as any).game.raid.engine.inputs.filter((i:any)=>i.k==='troop').length);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(()=>(window as any).game.raid.engine.inputs.filter((i:any)=>i.k==='troop').length)).toBe(stopped);
+    // Run out with four active fingers: never borrow units from the next card.
+    await f.points('touchStart',pts);await page.waitForTimeout(1000);await f.release();
+    const result=await page.evaluate(async()=>{
+      const r=(window as any).game.raid;
+      const {replayRaid}=await import(String('/src/raid/engine.ts'));
+      return { inputs:r.engine.inputs.filter((i:any)=>i.k==='troop'),left:r.engine.troops.freshman,athletes:r.engine.troops.athlete,
+        actual:r.engine.result().usedTroops,replayed:replayRaid(r.setup,r.engine.inputs).usedTroops };
+    });
+    expect(result.left).toBe(0);expect(result.athletes).toBe(2);expect(result.inputs.length).toBe(before);
+    expect(result.inputs.every((i:any)=>i.type==='freshman')).toBe(true);
+    expect(new Set(result.inputs.slice(0,4).map((i:any)=>`${i.x},${i.y}`)).size).toBe(4);
+    expect(result.actual).toEqual(result.replayed);
+  });
+
   test('raid: a two-finger pan moves the camera and deploys nothing', async ({ page }) => {
     await startRaid(page);
     const p = await deployPoint(page);

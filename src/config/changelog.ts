@@ -10,6 +10,12 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    v: 72,
+    date: 'Dec 8, 2026',
+    title: 'Clearer scouting and multi-finger deployment',
+    items: ['Removed floating rival-search and base-layout tips from scouting. The opponent panel now keeps just the campus name, DMC level and campus joke above the raid stakes and loot. The scouting and attack timer stays visible.', 'Deploy troops with multiple fingers at separate positions, including hold-to-deploy for each finger. Move two fingers together as they touch down to pan or pinch instead.'],
+  },
+  {
     v: 71,
     date: 'Dec 4, 2026',
     title: 'Cleaner scouting transitions',
