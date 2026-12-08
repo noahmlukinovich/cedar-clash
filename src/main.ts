@@ -357,9 +357,9 @@ export class Game {
         let r;
         let dismissLoading: (() => void) | undefined;
         try {
-          const msg = { random: 'Looking for a rival campus…', revenge: 'Revenge is a dish best served… now.', daily: "Opening today's challenge…" } as Record<string, string>;
-          // During Next Base, the locked scout already says Searching… .
-          if (!replacing) dismissLoading = this.ui.toast(msg[opts.kind] ?? 'Heading out…');
+          const msg = { revenge: 'Revenge is a dish best served… now.', daily: "Opening today's challenge…" } as Record<string, string>;
+          // Normal scouting uses the existing controls, without a floating loading notice.
+          if (!replacing && opts.kind !== 'random') dismissLoading = this.ui.toast(msg[opts.kind] ?? 'Heading out…');
           r = await online.startRaid(opts.kind, opts.raidId, opts.missionId);
         } catch (e) {
           this.ui.toast((e as Error).message, 'bad');

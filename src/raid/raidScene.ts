@@ -3,7 +3,7 @@ import { STINGER_TIP_Z } from '../render/buildingSprites';
 import { BUILDINGS } from '../config/buildings';
 import { GRID, SCOUT_COST_PER_DMC } from '../config/balance';
 import { canAfford, dmcLevel } from '../game/economy';
-import { DAILY_DONE_LINES, DIFFICULTY_LABELS, EVENT_INFO, LAYOUT_INFO, LOSE_LINES, WIN_LINES, WIND_LINES } from '../config/humor';
+import { DAILY_DONE_LINES, EVENT_INFO, LOSE_LINES, WIN_LINES, WIND_LINES } from '../config/humor';
 import { HEROES, TROOPS, TROOP_ORDER } from '../config/troops';
 import { SPELLS, SPELL_ORDER } from '../config/spells';
 import type { HeroType, SpellType, TroopType } from '../config/types';
@@ -181,9 +181,6 @@ export class RaidScene implements Scene {
     else if (c && !this.replay) {
       const o = OBJECTIVES[c.objectiveId];
       this.laterNotice(() => this.toast(`🎯 ${o.name}: ${o.desc} This army is lent; yours is not used.`, 'event'), 600);
-    } else if (this.base.archetype && !this.setup.defender && !this.replay) {
-      const info = LAYOUT_INFO[this.base.archetype];
-      this.laterNotice(() => this.toast(`🗺️ ${info.name}: ${info.hint}`, 'info', 4500), 600);
     }
     if (this.sim.opts.ringBySpring) this.laterNotice(() => this.toast('💍 Ring by Spring: troops that pair up get +20% damage & speed!', 'event'), 1200);
     sfx('whistle');
@@ -198,15 +195,9 @@ export class RaidScene implements Scene {
   }
 
   // ---------- HUD ----------
-  /** "DMC 3 · Gated Community · Even Match", then the tagline, the defender's trophies, or the replay label. */
+  /** Keep the level and the campus joke; omit layout/difficulty and extra matchup labels. */
   private tagLine(): string {
-    const { base, setup, replay } = this;
-    if (replay) return `DMC ${base.dmc} · 🎬 Replay of ${esc(replay.attacker)}'s raid`;
-    if (setup.defender) return `DMC ${base.dmc} · 🏆 ${setup.defender.trophies} · ${setup.defender.revenge ? '⚔️ Revenge!' : 'a real campus!'}`;
-    const parts = [`DMC ${base.dmc}`];
-    if (base.archetype && setup.kind !== 'daily') parts.push(LAYOUT_INFO[base.archetype].name);
-    if (base.difficulty !== undefined) parts.push(DIFFICULTY_LABELS[base.difficulty]);
-    return `${parts.join(' · ')}<br>${esc(base.tagline)}`;
+    return `DMC ${this.base.dmc}<br>${esc(this.base.tagline)}`;
   }
 
   /** What is at stake: the trophies for a ranked raid, or the objective for a Daily Challenge. */

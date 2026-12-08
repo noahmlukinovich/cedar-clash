@@ -10,6 +10,12 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    v: 72,
+    date: 'Dec 8, 2026',
+    title: 'A clearer view of rival campuses',
+    items: ['Removed floating rival-search and base-layout tips from scouting. The opponent panel now keeps just the campus name, DMC level and campus joke above the raid stakes and loot. The scouting and attack timer stays visible.'],
+  },
+  {
     v: 71,
     date: 'Dec 4, 2026',
     title: 'Cleaner scouting transitions',
