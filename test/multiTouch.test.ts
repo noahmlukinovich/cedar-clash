@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TouchInput, SETTLE_MS } from '../src/core/input';
+import { TouchInput, SETTLE_MS, PAIR_SETTLE_MS } from '../src/core/input';
 
 function fixture() {
   vi.useFakeTimers();
@@ -35,9 +35,15 @@ describe('independent troop touch routing',()=>{
     const {target,send}=fixture();send('pointerdown',1,100);send('pointerdown',2,200);send('pointermove',1,80);
     vi.advanceTimersByTime(500);expect(target.onTouchDeployDown).not.toHaveBeenCalled();expect(target.cam.x).not.toBe(0);
   });
+  it('waits longer for a pair and recognizes a small early camera movement',()=>{
+    const {target,send}=fixture();send('pointerdown',1,100);send('pointerdown',2,200);
+    vi.advanceTimersByTime(SETTLE_MS+10);expect(target.onTouchDeployDown).not.toHaveBeenCalled();
+    send('pointermove',1,104);vi.advanceTimersByTime(PAIR_SETTLE_MS);
+    expect(target.onTouchDeployDown).not.toHaveBeenCalled();expect(target.cam.x).not.toBe(0);
+  });
   it('cancels a finger before committing and releases remaining fingers on focus loss',()=>{
     const {target,send,globalListeners}=fixture();send('pointerdown',1);send('pointerdown',2);send('pointercancel',1);
-    vi.advanceTimersByTime(SETTLE_MS);expect(target.onTouchDeployDown.mock.calls.map(c=>c[0])).toEqual([2]);
+    vi.advanceTimersByTime(PAIR_SETTLE_MS);expect(target.onTouchDeployDown.mock.calls.map(c=>c[0])).toEqual([2]);
     globalListeners.blur();expect(target.onTouchDeployUp).toHaveBeenCalledWith(2);
   });
   it('does not deliver delayed deployments into a replacement scene',()=>{

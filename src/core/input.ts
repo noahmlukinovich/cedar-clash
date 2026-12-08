@@ -50,6 +50,8 @@ export function trackInputMode(): void {
 export const LONG_PRESS_MS = 450;
 /** How long a new touch waits for a second finger. */
 export const SETTLE_MS = 70;
+/** A pair gets extra time to reveal a pan/pinch before it commits troop drops. */
+export const PAIR_SETTLE_MS = 160;
 /** How far (CSS px) a finger moves before a tap becomes a drag. */
 export const TOUCH_SLOP = 10;
 
@@ -151,7 +153,11 @@ export class TouchInput {
       d.starts.set(e.pointerId, p);
       if (this.scene() !== d.target) { this.reset(); return; }
       if (d.committed) d.target.onTouchDeployDown?.(e.pointerId, p.x, p.y, d.troop);
-      else if (this.pts.size === 2) d.gesture = this.centroid();
+      else {
+        d.gesture = this.centroid();
+        clearTimeout(d.timer);
+        d.timer = window.setTimeout(() => this.commitDeployment(), this.pts.size === 2 ? PAIR_SETTLE_MS : SETTLE_MS);
+      }
       return;
     }
     const troop = this.pts.size === 1 && !this.gesture ? scene.touchTroopAt?.(p.x, p.y) : null;
@@ -179,7 +185,7 @@ export class TouchInput {
     if (this.deployment) {
       const d = this.deployment, start = d.starts.get(e.pointerId)!;
       if (this.scene() !== d.target) { this.reset(); return; }
-      if (!d.committed && Math.hypot(p.x - start.x, p.y - start.y) > TOUCH_SLOP) {
+      if (!d.committed && Math.hypot(p.x - start.x, p.y - start.y) > (this.pts.size >= 2 ? 3 : TOUCH_SLOP)) {
         if (this.pts.size >= 2) {
           const baseline = d.gesture;
           this.cancelDeployment(); this.gesture = baseline ?? this.centroid(); this.updateGesture();
