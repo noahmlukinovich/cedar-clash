@@ -14,9 +14,9 @@ function fixture() {
   const setup = localSetup(state, 'random');
   const engine = new RaidEngine(setup);
   const next = { disabled: false, textContent: '' };
-  const game = { state, ui: { toast: vi.fn() }, endRaid: vi.fn(), startRaid: vi.fn(async () => { spend(state, 'tuition', SCOUT_COST_PER_DMC * dmcLevel(state)); }) };
+  const game = { state, ui: { toast: vi.fn(() => vi.fn()) }, endRaid: vi.fn(), startRaid: vi.fn(async () => { spend(state, 'tuition', SCOUT_COST_PER_DMC * dmcLevel(state)); }) };
   const scene = Object.assign(Object.create(RaidScene.prototype), {
-    game, setup, engine, ended: false, replay: null, down: { deploying: true },
+    game, setup, engine, notices: [], noticeTimers: [], ended: false, replay: null, down: { deploying: true },
     hudEls: { end: { setAttribute: vi.fn() } }, hud: { querySelector: () => next },
     settle: vi.fn(async () => applyRaidOutcome(state, setup, engine.result())),
   });
@@ -35,7 +35,8 @@ describe('Next Base scouting', () => {
     expect(game.state.trophies).toBe(before.trophies);
     expect(game.state.resources.tuition).toBe(before.resources.tuition - SCOUT_COST_PER_DMC * dmcLevel(game.state));
     expect(game.startRaid).toHaveBeenCalledTimes(1);
-    expect(game.startRaid).toHaveBeenCalledWith({ kind: 'random' });
+    expect(game.startRaid).toHaveBeenCalledWith({ kind: 'random' }, scene);
+    expect(game.endRaid).not.toHaveBeenCalled();
   });
   it.each(['troop', 'hero', 'spell'])('cannot skip after a %s was deployed', async k => {
     const { scene, game, engine } = fixture();

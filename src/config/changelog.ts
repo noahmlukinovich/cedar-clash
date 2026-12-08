@@ -10,6 +10,12 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    v: 71,
+    date: 'Dec 4, 2026',
+    title: 'Cleaner scouting transitions',
+    items: ['Next Base now keeps the current scout onscreen while finding the next opponent, without flashing your home village. Names and raid tips are cleared when leaving a scout, so messages no longer stack across bases.', 'Stinger Statues on the ten university-themed enemy campuses now display their own campus name instead of Cedarville.'],
+  },
+  {
     v: 70,
     date: 'Dec 4, 2026',
     title: 'New rival campuses and smarter scouting',

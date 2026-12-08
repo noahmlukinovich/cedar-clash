@@ -920,21 +920,24 @@ export class UI {
   }
 
   // ---------- Toasts & banners ----------
-  toast(text: string, kind: 'info' | 'good' | 'bad' | 'event' = 'info', ms = 2600): void {
+  toast(text: string, kind: 'info' | 'good' | 'bad' | 'event' = 'info', ms = 2600): () => void {
     const t = el('div', `toast ${kind} stroke`, text);
     this.toasts.appendChild(t);
     while (this.toasts.children.length > 3) this.toasts.firstChild?.remove();
-    setTimeout(() => {
+    let removal: ReturnType<typeof setTimeout> | undefined;
+    const expiry = setTimeout(() => {
       t.classList.add('out');
-      setTimeout(() => t.remove(), 350);
+      removal = setTimeout(() => t.remove(), 350);
     }, ms + (kind === 'event' ? 2500 : 0));
+    return () => { clearTimeout(expiry); clearTimeout(removal); t.remove(); };
   }
 
-  banner(text: string, color = '#fff'): void {
+  banner(text: string, color = '#fff'): () => void {
     const b = el('div', 'banner stroke', text);
     b.style.color = color;
     document.body.appendChild(b);
-    setTimeout(() => b.remove(), 2300);
+    const expiry = setTimeout(() => b.remove(), 2300);
+    return () => { clearTimeout(expiry); b.remove(); };
   }
 
   // ---------- Village HUD ----------
