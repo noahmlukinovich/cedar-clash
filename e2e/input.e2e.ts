@@ -278,7 +278,7 @@ test.describe('touch', () => {
   test('raid: four fingers deploy independently, release independently, and respect troop reserves', async ({ page }) => {
     await startRaid(page);
     const p=await deployPoint(page);
-    const before=await page.evaluate(()=>{const r=(window as any).game.raid;r.setup.army.freshman=20;r.engine.troops.freshman=20;return r.engine.troops.freshman;});
+    const before=await page.evaluate(()=>{const r=(window as any).game.raid;r.setup.army.freshman=20;r.engine.troops.freshman=20;r.setup.army.athlete=2;r.engine.troops.athlete=2;r.buildCards();r.renderCards();return r.engine.troops.freshman;});
     const f=await Fingers.on(page);
     const pts=await page.evaluate((first)=>{
       const r=(window as any).game.raid,c=document.getElementById('game');
@@ -307,10 +307,10 @@ test.describe('touch', () => {
     const result=await page.evaluate(async()=>{
       const r=(window as any).game.raid;
       const {replayRaid}=await import(String('/src/raid/engine.ts'));
-      return { inputs:r.engine.inputs.filter((i:any)=>i.k==='troop'),left:r.engine.troops.freshman,
+      return { inputs:r.engine.inputs.filter((i:any)=>i.k==='troop'),left:r.engine.troops.freshman,athletes:r.engine.troops.athlete,
         actual:r.engine.result().usedTroops,replayed:replayRaid(r.setup,r.engine.inputs).usedTroops };
     });
-    expect(result.left).toBe(0);expect(result.inputs.length).toBe(before);
+    expect(result.left).toBe(0);expect(result.athletes).toBe(2);expect(result.inputs.length).toBe(before);
     expect(result.inputs.every((i:any)=>i.type==='freshman')).toBe(true);
     expect(new Set(result.inputs.slice(0,4).map((i:any)=>`${i.x},${i.y}`)).size).toBe(4);
     expect(result.actual).toEqual(result.replayed);
